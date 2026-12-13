@@ -29,7 +29,7 @@ function drawingData(text) {
   }
   return {
     elements: data.elements,
-    appState: { viewBackgroundColor: '#fff', ...data.appState },
+    appState: { viewBackgroundColor: '#FAFBFD', ...data.appState },
     files: data.files || {},
     scrollToContent: true,
   };
@@ -55,6 +55,15 @@ export default function Drawing({ active }) {
   });
   const [scene, setScene] = useState(null);
   const [issue, setIssue] = useState(null);
+  const [dark, setDark] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false);
+
+  useEffect(() => {
+    const query = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!query) return undefined;
+    const onTheme = (event) => setDark(event.matches);
+    query.addEventListener('change', onTheme);
+    return () => query.removeEventListener('change', onTheme);
+  }, []);
 
   const save = useCallback(async function save() {
     const sync = drawing.current;
@@ -182,7 +191,7 @@ export default function Drawing({ active }) {
   }
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', background: '#fff' }}>
+    <div className="drawing-stage">
       {scene && (
         <Excalidraw
           key={scene.key}
@@ -190,22 +199,17 @@ export default function Drawing({ active }) {
           excalidrawAPI={(api) => { drawing.current.api = api; }}
           onChange={onChange}
           handleKeyboardGlobally={false}
-          theme="light"
+          theme={dark ? 'dark' : 'light'}
         />
       )}
       {(issue || !scene) && (
         <div
-          role="status"
-          style={{
-            position: 'absolute', bottom: 16, left: '50%', transform: 'translateX(-50%)',
-            zIndex: 3, width: 'max-content', maxWidth: 'calc(100% - 32px)', padding: '8px 12px',
-            border: '1px solid #ddd', borderRadius: 6, background: '#fff', color: '#27272a',
-            font: '13px/1.4 system-ui, sans-serif',
-          }}
+          role={issue ? 'alert' : 'status'}
+          className={issue ? 'drawing-notice issue' : 'drawing-notice'}
         >
           {issue?.message || 'Loading drawing…'}
           {(issue?.kind === 'conflict' || issue?.kind === 'save') && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+            <div className="drawing-actions">
               <button type="button" onClick={downloadEdits}>Download edits</button>
               {issue.kind === 'conflict' && (
                 <button type="button" onClick={() => void refresh(true)}>Discard edits and reload</button>

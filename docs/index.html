@@ -5,77 +5,206 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Implementation Loop · Software engineering interview practice</title>
 <meta name="description" content="Practice software engineering interviews with your coding agent. Write Python or TypeScript by hand in a local coding pad.">
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <style>
 *{box-sizing:border-box}
-:root{--ink:#191b30;--muted:#56596d;--violet:#5048bf;--rule:#dedfea;--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
-body{margin:0;color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#fcfcfb}
+[hidden]{display:none!important}
+:root{
+  color-scheme:light;
+  --ground:#F3F5F8;
+  --paper:#FAFBFD;
+  --sheet:#FFFFFF;
+  --surface-subtle:#ECEFF4;
+  --ink:#121721;
+  --body:#232B3A;
+  --muted:#505C70;
+  --rule:#D8DFE8;
+  --control-border:#7B8799;
+  --accent:#1D4ED8;
+  --accent-hover:#1841B5;
+  --accent-ink:#FFFFFF;
+  --accent-soft:#EAF0FF;
+  --accent-text:#173FA8;
+  --focus-ring:#1D4ED8;
+  --status-stale-bg:#FEF4DC;
+  --status-error-bg:#FDECEC;
+  --status-error-text:#8F1D24;
+  --status-error-border:#B4232C;
+  --status-pass-bg:#E7F5EE;
+  --status-pass-text:#13533C;
+  --status-pass-border:#175E45;
+  --code-gutter:#556175;
+  --syn-keyword:#1E42B8;
+  --syn-function:#5B2CA3;
+  --syn-string:#175E45;
+  --syn-number:#8C3D00;
+  --svg-stroke:#4E5B70;
+  --svg-node-bg:#FAFBFD;
+  --svg-accent-bg:#EAF0FF;
+  --svg-accent-stroke:#1D4ED8;
+  --dot:#CBD5E1;
+  --shadow-sheet:0 8px 28px rgba(18,23,33,.07),0 1px 2px rgba(18,23,33,.05);
+  --font-sans:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI','Helvetica Neue',Arial,sans-serif;
+  --font-mono:ui-monospace,'SF Mono','Cascadia Mono',Menlo,Consolas,monospace;
+  --font-serif:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,'Times New Roman',serif;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --ground:#0E1117;
+    --paper:#141922;
+    --sheet:#1A202B;
+    --surface-subtle:#222A38;
+    --ink:#F2F5FA;
+    --body:#D8E0EC;
+    --muted:#9AA7BA;
+    --rule:#2B3444;
+    --control-border:#6C7B91;
+    --accent:#7AA2FF;
+    --accent-hover:#96B6FF;
+    --accent-ink:#0C1220;
+    --accent-soft:#1B2945;
+    --accent-text:#A6C2FF;
+    --focus-ring:#7AA2FF;
+    --status-stale-bg:#33260D;
+    --status-error-bg:#3B181C;
+    --status-error-text:#FFA3A8;
+    --status-error-border:#D95760;
+    --status-pass-bg:#132D22;
+    --status-pass-text:#7ADBB0;
+    --status-pass-border:#72CFA5;
+    --code-gutter:#9AA7BA;
+    --syn-keyword:#8AB0FF;
+    --syn-function:#C5A3FF;
+    --syn-string:#72CFA5;
+    --syn-number:#F2B06B;
+    --svg-stroke:#8B99AF;
+    --svg-node-bg:#141922;
+    --svg-accent-bg:#1B2945;
+    --svg-accent-stroke:#7AA2FF;
+    --dot:#2B3444;
+    --shadow-sheet:0 12px 32px rgba(0,0,0,.36),0 1px 2px rgba(0,0,0,.28);
+  }
+}
+body{margin:0;color:var(--body);font:16px/1.6 var(--font-sans);background:var(--ground)}
 a{color:inherit;text-underline-offset:4px}
 button,a{touch-action:manipulation}
 button{font:inherit;color:inherit;cursor:pointer;border:0;padding:0;background:none}
-button:focus-visible,a:focus-visible{outline:3px solid #968aff;outline-offset:4px}
+button:focus-visible,a:focus-visible{outline:2px solid var(--focus-ring);outline-offset:3px;border-radius:4px}
 .wrap{width:min(1180px,89%);margin:auto}
-header,footer,.brand,nav,.actions,.toolbar,.row,.copy,.cta,.file,.result,.caption{display:flex;align-items:center}
-header,footer,.toolbar,.row,.result,.caption{justify-content:space-between}
-header{height:82px;border-bottom:1px solid var(--rule)}
-.brand{font-weight:700;font-size:19px;letter-spacing:-.65px;gap:11px}
-.brand span{background:var(--violet);width:33px;height:33px;display:grid;place-items:center;color:white;border-radius:10px}
-nav{gap:30px;font-size:14px;font-weight:550}
+header,footer,.brand,nav,.actions,.toolbar,.copy,.cta,.file,.result,.caption{display:flex;align-items:center}
+header,footer,.toolbar,.result,.caption{justify-content:space-between}
+header{min-height:76px;padding:12px 0;border-bottom:1px solid var(--rule);gap:16px}
+.brand{font-weight:700;font-size:18px;letter-spacing:-.025em;gap:11px;color:var(--ink)}
+.brand svg{display:block;flex-shrink:0}
+nav{gap:28px;font-size:14px;font-weight:550;color:var(--ink)}
 nav a,.cta{text-decoration:none}
-nav a:hover,footer a:hover{color:var(--violet)}
-.hero{display:grid;grid-template-columns: .95fr 1.18fr;gap:6%;align-items:center;padding:clamp(56px,7vw,104px) 0}
+nav a{padding:6px 2px}
+.hero{display:grid;grid-template-columns:.95fr 1.18fr;gap:6%;align-items:center;padding:clamp(48px,7vw,96px) 0}
 h1,h2,p{margin:0}
-h1{font-size:clamp(46px,5.1vw,72px);line-height:1.035;letter-spacing:-.061em;font-weight:680}
-h1 em{font-family:Georgia,serif;font-weight:400;color:var(--violet);letter-spacing:-.06em}
-.intro p{max-width:460px;font-size:clamp(17px,1.4vw,19px);line-height:1.6;margin:26px 0 30px;color:var(--muted)}
-.actions{gap:24px;flex-wrap:wrap}
-.cta,.copy{gap:12px;line-height:1.4;font-weight:600;font-size:14px}
-.cta{background:var(--violet);color:white;padding:14px 20px;border-radius:9px;box-shadow:0 2px 4px #30297b24}
-.cta:hover{background:#4139aa}
-.copy:hover{color:var(--violet)}
-.preview{min-width:0;background:radial-gradient(#cbc7ec .8px,transparent .9px) 0 0/14px 14px,#eeedfb;border-radius:20px;padding:clamp(20px,3vw,42px)}
-.pad{background:white;border:1px solid #d6d6e6;box-shadow:0 12px 36px #38325d12,0 2px 6px #4036780c;border-radius:12px;overflow:hidden}
-.toolbar{padding:12px 16px;border-bottom:1px solid var(--rule);font-size:13px}
-.toolbar div{display:flex;gap:3px;padding:3px;background:#f3f3f8;border-radius:7px}
-.toolbar button{border-radius:5px;padding:4px 11px;color:var(--muted);font-weight:550}
-.toolbar button[aria-pressed=true]{color:var(--violet);background:white;box-shadow:0 1px 4px #24265422}
-.toolbar span{color:var(--muted);font:12px var(--mono)}
-.screen{height:244px;overflow:auto}
-.file{gap:9px;border-bottom:1px solid #eeeef4;padding:10px 18px;font-size:13px;font-weight:550}
-.file b{color:#267870;font:700 11px var(--mono)}
-pre{font:clamp(12px,1vw,14px)/1.95 var(--mono);counter-reset:line;margin:0;padding:14px 0}
-pre span{display:block;white-space:pre;padding-right:12px}
-pre span:before{content:counter(line);counter-increment:line;display:inline-block;width:21px;text-align:right;color:#898b9e;margin-right:20px;padding-left:9px}
-pre b{color:var(--violet);font-weight:550}
-pre i{color:#167063;font-style:normal}
-#edit{background:#fff4ea}
-#edit.fixed{background:#e8f8f0}
-.result{border-top:1px solid var(--rule);padding:15px 18px;gap:10px;flex-wrap:wrap;font:12px var(--mono);color:#a5471b}
-.result button{color:var(--violet);font:600 13px system-ui}
-.caption{font-size:12px;color:#535173;margin-top:16px;font-weight:550;gap:8px;flex-wrap:wrap}
-#brief{padding:24px;font-size:15px}
+h1,h2{color:var(--ink)}
+h1{font-size:clamp(42px,5vw,68px);line-height:1.05;letter-spacing:-.04em;font-weight:680;text-wrap:balance}
+h1 em{font-family:var(--font-serif);font-style:italic;font-weight:400;color:var(--accent);letter-spacing:-.02em}
+.intro p{max-width:48ch;font-size:clamp(16px,1.35vw,18px);line-height:1.62;margin:24px 0 30px;color:var(--muted)}
+.actions{gap:16px;flex-wrap:wrap}
+.cta,.copy{gap:10px;line-height:1.4;font-weight:600;font-size:14px;min-height:44px;border-radius:6px}
+.cta{background:var(--accent);color:var(--accent-ink);padding:11px 20px}
+.copy{color:var(--ink);background:var(--sheet);border:1px solid var(--control-border);padding:10px 16px}
+.preview{min-width:0;background:radial-gradient(var(--dot) 1px,transparent 1px) 0 0/14px 14px,var(--paper);border:1px solid var(--rule);border-radius:12px;padding:clamp(16px,2.8vw,34px)}
+.pad{background:var(--sheet);border:1px solid var(--rule);box-shadow:var(--shadow-sheet);border-radius:8px;overflow:hidden}
+.toolbar{padding:10px 14px;background:var(--paper);border-bottom:1px solid var(--rule);font-size:13px;gap:10px}
+.toolbar div{display:flex;gap:3px;padding:3px;background:var(--surface-subtle);border:1px solid var(--rule);border-radius:7px}
+.toolbar button{border-radius:5px;padding:5px 12px;min-height:28px;color:var(--muted);font-weight:550}
+.toolbar button[aria-pressed=true]{color:var(--accent-text);background:var(--sheet);box-shadow:0 1px 2px rgba(18,23,33,.08)}
+.toolbar span{color:var(--muted);font:12px var(--font-mono);font-variant-numeric:tabular-nums}
+.screen{min-height:244px;overflow:auto;background:var(--sheet)}
+.file{gap:9px;border-bottom:1px solid var(--rule);padding:9px 16px;font-size:13px;font-weight:600;color:var(--ink);background:var(--paper)}
+.file b{color:var(--syn-string);font:700 11px var(--font-mono)}
+pre{font:clamp(12px,1vw,14px)/1.85 var(--font-mono);counter-reset:line;margin:0;padding:12px 0;color:var(--body)}
+pre>span{display:block;white-space:pre;padding-right:12px}
+pre>span:before{content:counter(line);counter-increment:line;display:inline-block;width:24px;text-align:right;color:var(--code-gutter);margin-right:18px;padding-left:9px;font-variant-numeric:tabular-nums}
+pre b{color:var(--syn-keyword);font-weight:600}
+pre .fn{color:var(--syn-function);font-weight:600}
+pre i{color:var(--syn-string);font-style:normal}
+pre .num{color:var(--syn-number)}
+#edit{background:var(--status-stale-bg)}
+#edit.fixed{background:var(--status-pass-bg)}
+.result{border-top:1px solid var(--rule);padding:11px 16px;gap:10px;flex-wrap:wrap;background:var(--paper)}
+#status{font:600 12px/1.4 var(--font-mono);font-variant-numeric:tabular-nums;padding:3px 9px;border-radius:4px;border:1px solid var(--status-error-border);background:var(--status-error-bg);color:var(--status-error-text)}
+#status.passed{border-color:var(--status-pass-border);background:var(--status-pass-bg);color:var(--status-pass-text)}
+.result button{color:var(--accent-text);font:600 13px var(--font-sans);min-height:30px;padding:4px 10px;border-radius:6px;border:1px solid var(--control-border);background:var(--sheet)}
+.caption{font-size:12px;color:var(--muted);margin-top:14px;font-weight:550;gap:8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+#brief{padding:22px;font-size:15.5px;line-height:1.62;max-width:68ch;color:var(--body)}
+#brief strong{color:var(--ink)}
 #brief p{margin-top:10px}
-#draw{width:100%;height:100%;background:radial-gradient(#ededf5 .8px,transparent .9px) 0 0/12px 12px}
+#draw{width:100%;min-height:244px;display:grid;place-items:center;padding:10px;background:var(--paper)}
+#draw svg{max-width:100%;height:auto}
 .steps{border-top:1px solid var(--rule);padding:48px 0 56px;display:grid;grid-template-columns:.95fr 1.18fr;gap:6%}
-h2{font-size:clamp(28px,2.6vw,38px);line-height:1.15;letter-spacing:-.045em}
-.steps p{color:var(--muted);margin-top:16px;max-width:430px}
+h2{font-size:clamp(26px,2.5vw,36px);line-height:1.15;letter-spacing:-.03em;text-wrap:balance}
+.steps p{color:var(--muted);margin-top:14px;max-width:48ch}
 ol{list-style:none;counter-reset:step;margin:0;padding:0}
-li{position:relative;counter-increment:step;padding:0 0 18px 38px;font-weight:550}
-li:before{content:counter(step);position:absolute;left:0;top:0;text-align:center;color:var(--violet);font:600 13px/25px var(--mono);width:25px;border-radius:50%;background:#eeedfb}
+li{position:relative;counter-increment:step;padding:0 0 22px 40px;font-weight:600;color:var(--ink)}
+li:before{content:counter(step);position:absolute;left:0;top:-1px;text-align:center;color:var(--accent-text);font:600 13px/26px var(--font-mono);font-variant-numeric:tabular-nums;width:26px;height:26px;border-radius:6px;background:var(--accent-soft)}
 li:last-child{padding-bottom:0}
-code,blockquote{display:block;margin:10px 0 0;color:#414359;font-weight:400}
-code{font:13px/1.6 var(--mono);overflow-wrap:anywhere}
-blockquote{border-left:2px solid #aaa4e6;padding:0 0 0 14px}
+code,blockquote{display:block;margin:10px 0 0;color:var(--body);font-weight:400}
+code{font:13px/1.6 var(--font-mono);overflow-wrap:anywhere;background:var(--sheet);border:1px solid var(--rule);border-radius:6px;padding:10px 12px}
+blockquote{border-left:2px solid var(--accent);padding:2px 0 2px 14px;color:var(--body)}
 footer{border-top:1px solid var(--rule);padding:24px 0;color:var(--muted);font-size:13px;gap:12px;flex-wrap:wrap}
-footer a{margin-right:18px}
-@media(max-width:940px){.wrap{width:90%}.hero,.steps{grid-template-columns:1fr;gap:38px}.wrap{max-width:680px}.intro p,.steps p{max-width:580px}h1{font-size:clamp(46px,8.6vw,64px)}pre{font-size:14px}}
-@media(max-width:550px){header{height:68px}.brand{font-size:16px}.brand span{width:29px;height:29px}nav a:first-child{display:none}.hero{padding:44px 0}.intro p{margin:20px 0 24px}.preview{padding:12px;border-radius:14px}.toolbar{padding:9px}.toolbar button{padding:4px 8px}.screen{height:200px}.caption{margin:10px 2px 0}.caption span:last-child{display:none}pre{font-size:clamp(10px,2.8vw,12px)}pre span:before{padding-left:0;margin-right:10px}.result{padding:12px;font-size:11px}.actions{gap:18px}.steps{padding:36px 0;gap:28px}.cta{padding:13px 16px}}
+footer a{margin-right:18px;padding:4px 0}
+footer a:last-child{margin-right:0}
+@media(hover:hover) and (pointer:fine){
+  .cta,.copy,.result button,nav a,footer a{transition:background-color 140ms cubic-bezier(.16,1,.3,1),color 140ms cubic-bezier(.16,1,.3,1),border-color 140ms cubic-bezier(.16,1,.3,1)}
+  .cta:hover{background:var(--accent-hover)}
+  .copy:hover,.result button:hover{background:var(--surface-subtle)}
+  nav a:hover,footer a:hover{color:var(--accent-text)}
+}
+@media(prefers-reduced-motion:reduce){
+  *{transition-duration:.01ms!important;animation-duration:.01ms!important}
+}
+@media(forced-colors:active){
+  button:focus-visible,a:focus-visible{outline:2px solid Highlight}
+  .cta,.copy,.result button,.toolbar button[aria-pressed=true],#status{border:1px solid ButtonText}
+}
+@media(max-width:940px){
+  .wrap{width:90%;max-width:680px}
+  .hero,.steps{grid-template-columns:1fr;gap:36px}
+  .intro p,.steps p{max-width:60ch}
+  h1{font-size:clamp(40px,8vw,60px)}
+  pre{font-size:13.5px}
+}
+@media(max-width:550px){
+  header{min-height:64px}
+  .brand{font-size:16px}
+  nav{gap:16px}
+  nav a:first-child{display:none}
+  .hero{padding:36px 0}
+  .intro p{margin:18px 0 22px}
+  .preview{padding:12px}
+  .toolbar{padding:8px 10px}
+  .toolbar button{padding:5px 10px}
+  .screen{min-height:200px}
+  .caption{margin:10px 2px 0}
+  .caption span:last-child{display:none}
+  pre{font-size:clamp(11px,3vw,13px)}
+  pre>span:before{padding-left:4px;margin-right:10px}
+  .result{padding:10px 12px}
+  .actions{gap:12px}
+  .steps{padding:36px 0;gap:28px}
+  .cta{padding:11px 16px}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
-  <div class="brand"><span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg></span>Implementation Loop</div>
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M4 11V6.5C4 5.12 5.12 4 6.5 4H17.5C18.88 4 20 5.12 20 6.5V9.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M20 13V17.5C20 18.88 18.88 20 17.5 20H6.5C5.12 20 4 18.88 4 17.5V14.5" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M10.25 9.25L14.25 12L10.25 14.75" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    Implementation Loop
+  </div>
   <nav><a href="#start">Get started</a><a href="https://github.com/sqlanyone/implementation-loop">GitHub ↗</a></nav>
 </header>
 <main>
@@ -85,30 +214,39 @@ footer a{margin-right:18px}
     <p>Implementation Loop turns your coding agent into a software engineering interview partner. It creates exercises for your target role. You debug, refactor, and extend Python or TypeScript code in a local editor without code completion.</p>
     <div class="actions">
       <a class="cta" href="#start">Start practicing <span aria-hidden="true">↓</span></a>
-      <button class="copy" id="copy"><svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><rect x="7" y="7" width="11" height="11" rx="2"/><path d="M4 13H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1"/></svg><span aria-live="polite">Copy git clone</span></button>
+      <button type="button" class="copy" id="copy"><svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><rect x="7" y="7" width="11" height="11" rx="2"/><path d="M4 13H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1"/></svg><span aria-live="polite">Copy git clone</span></button>
     </div>
   </div>
   <section class="preview" aria-label="Interactive example">
     <div class="pad">
-      <div class="toolbar"><div><button aria-pressed="true" aria-controls="code">Code</button><button aria-pressed="false" aria-controls="draw">Draw</button><button aria-pressed="false" aria-controls="brief">Brief</button></div><span>Python</span></div>
+      <div class="toolbar"><div><button type="button" aria-pressed="true" aria-controls="code">Code</button><button type="button" aria-pressed="false" aria-controls="draw">Draw</button><button type="button" aria-pressed="false" aria-controls="brief">Brief</button></div><span>Python</span></div>
       <div class="screen">
         <div id="code">
           <div class="file"><b>PY</b> enrollment.py</div>
-          <pre><span><b>def</b> <b>class_size</b>(students):</span><span id="edit">    <b>return</b> len(students)</span><span></span><span>students = [<i>"Jo"</i>, <i>"Sam"</i>, <i>"Jo"</i>]</span><span>total = class_size(students)</span><span><b>assert</b> total == 2</span></pre>
+          <pre><span><b>def</b> <span class="fn">class_size</span>(students):</span><span id="edit">    <b>return</b> len(students)</span><span></span><span>students = [<i>"Jo"</i>, <i>"Sam"</i>, <i>"Jo"</i>]</span><span>total = class_size(students)</span><span><b>assert</b> total == <span class="num">2</span></span></pre>
         </div>
         <div id="draw" hidden>
-          <svg viewBox="0 0 440 210" width="100%" height="100%" role="img" aria-label="Jo, Sam, and a second entry for Jo become two unique students.">
-            <g stroke="#5650ac" fill="#f0efff" stroke-width="1.5">
-              <rect x="20" y="21" width="90" height="40" rx="10"/><rect x="20" y="85" width="90" height="40" rx="10"/><rect x="20" y="149" width="90" height="40" rx="10"/>
+          <svg viewBox="0 0 440 210" width="440" height="210" role="img" aria-label="Jo, Sam, and a second entry for Jo become two unique students.">
+            <g stroke="var(--svg-stroke)" fill="var(--svg-node-bg)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="20" y="21" width="90" height="40" rx="6"/>
+              <rect x="20" y="85" width="90" height="40" rx="6"/>
+              <rect x="20" y="149" width="90" height="40" rx="6"/>
               <path d="M110 41Q147 41 174 91M110 105H174M110 169Q147 169 174 119M278 105h52m-10 -7 10 7-10 7" fill="none"/>
-              <rect x="174" y="75" width="104" height="60" rx="10"/><rect x="338" y="75" width="80" height="60" rx="10" fill="#e0f5ec" stroke="#267870"/>
+              <rect x="174" y="75" width="104" height="60" rx="6" fill="var(--svg-accent-bg)" stroke="var(--svg-accent-stroke)"/>
+              <rect x="338" y="75" width="80" height="60" rx="6"/>
             </g>
-            <g font-size="16" text-anchor="middle" fill="#252746"><text x="65" y="47">Jo</text><text x="65" y="111">Sam</text><text x="65" y="175">Jo</text><text x="226" y="111">Unique IDs</text><text x="378" y="112">2</text></g>
+            <g font-family="var(--font-sans)" font-size="14" font-weight="600" text-anchor="middle" fill="var(--ink)">
+              <text x="65" y="46">Jo</text>
+              <text x="65" y="110">Sam</text>
+              <text x="65" y="174">Jo</text>
+              <text x="226" y="110" fill="var(--accent-text)">Unique IDs</text>
+              <text x="378" y="110">2</text>
+            </g>
           </svg>
         </div>
         <div id="brief" hidden><strong>Count students in a class</strong><p>The input contains student IDs. A student can register twice. Count each ID once.</p><p>What change would you make? How would you test an empty class?</p></div>
       </div>
-      <div class="result"><span id="status" aria-live="polite">× Expected 2, got 3</span><button id="fix">Show fix →</button></div>
+      <div class="result"><span id="status" aria-live="polite">× Expected 2, got 3</span><button type="button" id="fix">Show fix →</button></div>
     </div>
     <div class="caption"><span>Interactive example · Course registration</span><span>01 / 02</span></div>
   </section>
@@ -142,8 +280,8 @@ toggle.onclick = () => {
   tabs[0].click()
   const fixed = line.classList.toggle('fixed')
   line.lastChild.textContent = fixed ? ' len(set(students))' : ' len(students)'
+  result.classList.toggle('passed', fixed)
   result.textContent = fixed ? '✓ Passed · 2 students' : '× Expected 2, got 3'
-  result.style.color = fixed ? '#167063' : ''
   toggle.textContent = fixed ? 'Reset example' : 'Show fix →'
   document.querySelector('.caption span:last-child').textContent = fixed ? '02 / 02' : '01 / 02'
 }

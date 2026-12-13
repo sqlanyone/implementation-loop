@@ -45,6 +45,24 @@ function Icon({ name, size = 16 }) {
     strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]} /></svg>
 }
 
+function BrandMark() {
+  return <svg className="mark" width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M4 11V6.5C4 5.12 5.12 4 6.5 4H17.5C18.88 4 20 5.12 20 6.5V9.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
+    <path d="M20 13V17.5C20 18.88 18.88 20 17.5 20H6.5C5.12 20 4 18.88 4 17.5V14.5" stroke="var(--accent)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
+    <path d="M10.25 9.25L14.25 12L10.25 14.75" stroke="var(--accent)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
+  </svg>
+}
+
+function FilePath({ path }) {
+  if (!path) return <span className="path"/>
+  const slash = path.lastIndexOf('/')
+  if (slash < 0) return <span className="path" title={path}><span className="path-name">{path}</span></span>
+  return <span className="path" title={path}>
+    <span className="path-dir">{path.slice(0, slash + 1)}</span>
+    <span className="path-name">{path.slice(slash + 1)}</span>
+  </span>
+}
+
 function Timer() {
   const [since, start] = useState(null)
   const [elapsed, set] = useState(0)
@@ -116,7 +134,7 @@ function App() {
 
   return <div className="app">
     <header>
-      <div className="brand"><span><Icon name="terminal" size={20}/></span>Implementation Loop</div>
+      <div className="brand"><BrandMark/><span>Implementation Loop</span></div>
       <nav>{['Code', 'Draw', 'Brief'].map(name =>
         <button key={name} aria-pressed={tab === name} onClick={() => {
           if (name === 'Draw') initDraw(true)
@@ -147,7 +165,7 @@ function App() {
         <main>
           <div className="bar">
             <button aria-label="Toggle files" title="Toggle files" aria-expanded={files} onClick={() => toggle(!files)}><Icon name="panel"/></button>
-            <span className="path">{file?.path}</span>
+            <FilePath path={file?.path}/>
             {file && <small>{file.dirty ? 'Unsaved' : <><Icon name="done" size={14}/> Saved</>}</small>}
           </div>
           <div className="editor">{file && <Editor active={code} path={file.path} value={file.text} onChange={edit} onRun={run}/>}</div>

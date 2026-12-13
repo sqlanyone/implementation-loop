@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="32" height="32" fill="none">
+  <style>
+    .il-ink { stroke: #121721; }
+    .il-acc { stroke: #1D4ED8; }
+    @media (prefers-color-scheme: dark) {
+      .il-ink { stroke: #F2F5FA; }
+      .il-acc { stroke: #7AA2FF; }
+    }
+  </style>
+  <path class="il-ink" d="M4 11V6.5C4 5.12 5.12 4 6.5 4H17.5C18.88 4 20 5.12 20 6.5V9.5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="il-acc" d="M20 13V17.5C20 18.88 18.88 20 17.5 20H6.5C5.12 20 4 18.88 4 17.5V14.5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="il-acc" d="M10.25 9.25L14.25 12L10.25 14.75" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
