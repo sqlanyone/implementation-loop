@@ -1,0 +1,252 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp, mkdir, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { createPadServer } from '../pad/server.mjs';
+
+const sessionName = '20261213-121500-example';
+
+async function fixture(t) {
+  const root = await mkdtemp(join(tmpdir(), 'implementation-loop-pad-'));
+  const session = join(root, '_local', 'sessions', sessionName);
+  const work = join(session, 'work');
+  await mkdir(work, { recursive: true });
+  await writeFile(join(session, 'brief.md'), '# Implement the example\n');
+  let server;
+  t.after(async () => {
+    if (server) await new Promise((done) => server.close(done));
+    await rm(root, { recursive: true, force: true });
+  });
+  return {
+    root, session, work,
+    async start(options) {
+      server = createPadServer({ projectRoot: root, sessionName, ...options });
+      server.listen(0, '127.0.0.1');
+      await once(server, 'listening');
+      return `http://127.0.0.1:${server.address().port}`;
+    },
+  };
+}
+
+function post(base, path, value, options) {
+  return fetch(base + path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...options?.headers },
+    body: JSON.stringify(value),
+  });
+}
+
+function rawGet(base, path, headers = {}) {
+  return new Promise((done, fail) => {
+    const req = request(base, { path, headers }, (response) => {
+      response.resume();
+      response.once('end', () => done(response.statusCode));
+    });
+    req.once('error', fail);
+    req.end();
+  });
+}
+
+test('reads a session, saves text, and detects stale or conflicting edits', async (t) => {
+  const { work, start } = await fixture(t);
+  await mkdir(join(work, 'support'));
+  await mkdir(join(work, '.private'));
+  await writeFile(join(work, 'main.py'), 'print("original")\n');
+  await writeFile(join(work, 'support', 'helpers.py'), '# helpers\n');
+  await writeFile(join(work, '.private', 'notes.md'), 'private');
+  await writeFile(join(work, '.env'), 'secret');
+  const base = await start();
+
+  const session = await fetch(base + '/api/session');
+  assert.equal(session.status, 200);
+  assert.deepEqual(await session.json(), {
+    name: sessionName,
+    entry: 'main.py',
+    files: ['main.py', 'support/helpers.py'],
+    brief: '# Implement the example\n',
+  });
+
+  const main = '/api/file?path=main.py';
+  assert.deepEqual(await (await fetch(base + main)).json(), { text: 'print("original")\n' });
+  const save = await post(base, main, { text: 'print("updated")\n', previous: 'print("original")\n' });
+  assert.equal(save.status, 200);
+  assert.deepEqual(await save.json(), { text: 'print("updated")\n' });
+  assert.equal(await readFile(join(work, 'main.py'), 'utf8'), 'print("updated")\n');
+
+  await writeFile(join(work, 'main.py'), 'print("external edit")\n');
+  const stale = await post(base, main, { text: 'rejected', previous: 'print("updated")\n' });
+  assert.equal(stale.status, 409);
+  assert.equal(typeof (await stale.json()).error, 'string');
+  assert.equal(await readFile(join(work, 'main.py'), 'utf8'), 'print("external edit")\n');
+
+  const newFile = '/api/file?path=support%2Fnew.py';
+  assert.equal((await fetch(base + newFile)).status, 404);
+  assert.equal((await post(base, newFile, { text: 'wrong', previous: '' })).status, 409);
+  const responses = await Promise.all(
+    ['first', 'second'].map((text) => post(base, newFile, { text, previous: null })),
+  );
+  assert.deepEqual(responses.map((response) => response.status).sort(), [200, 409]);
+  const successfulSave = responses.find((response) => response.ok);
+  const { text } = await successfulSave.json();
+  assert.equal(await readFile(join(work, 'support', 'new.py'), 'utf8'), text);
+});
+
+test('keeps the drawing beside work and gives stale writes a conflict', async (t) => {
+  const { session, start } = await fixture(t);
+  const base = await start();
+  const path = '/api/drawing';
+  assert.deepEqual(await (await fetch(base + path)).json(), { text: '' });
+  const text = '{"type":"excalidraw","elements":[]}';
+  const save = await post(base, path, { text, previous: '' });
+  assert.equal(save.status, 200);
+  assert.deepEqual(await save.json(), { text });
+  assert.equal(await readFile(join(session, 'design.excalidraw'), 'utf8'), text);
+  assert.equal((await post(base, path, { text: 'stale', previous: '' })).status, 409);
+  assert.equal((await fetch(base + '/api/file?path=design.excalidraw')).status, 404);
+  assert.deepEqual(await (await fetch(base + path)).json(), { text });
+});
+
+test('rejects traversal, links, foreign origins, and arbitrary commands', async (t) => {
+  const { root, session, work, start } = await fixture(t);
+  const outside = join(root, 'outside.txt');
+  await writeFile(outside, 'outside');
+  await mkdir(join(work, 'nested'));
+  await symlink(outside, join(work, 'linked.txt'));
+  await symlink(root, join(work, 'linked-dir'), 'dir');
+  await symlink(outside, join(session, 'design.excalidraw'));
+  const base = await start();
+
+  for (const name of ['../brief.md', 'nested/../../brief.md', '.env', '/tmp/external', 'nested\\main.py']) {
+    const path = '/api/file?path=' + encodeURIComponent(name);
+    assert.equal((await fetch(base + path)).status, 400);
+    assert.equal((await post(base, path, { text: 'modified', previous: null })).status, 400);
+  }
+  for (const name of ['linked.txt', 'linked-dir/outside.txt']) {
+    const path = '/api/file?path=' + encodeURIComponent(name);
+    assert.equal((await fetch(base + path)).status, 403);
+    assert.equal((await post(base, path, { text: 'modified', previous: 'outside' })).status, 403);
+  }
+  assert.equal(await rawGet(base, '/%2e%2e/pad/dist/index.html'), 400);
+  assert.equal(await rawGet(base, '/api/session', { host: 'pad.example' }), 403);
+  assert.equal(await rawGet(base, '/api/session', { origin: 'null' }), 403);
+  assert.equal(await rawGet(base, '/api/drawing'), 403);
+  assert.equal((await post(base, '/api/drawing', { text: 'modified', previous: 'outside' })).status, 403);
+  assert.equal((await post(base, '/api/run', {}, { headers: { origin: 'http://example.test' } })).status, 403);
+  assert.equal((await post(base, '/api/run', { entry: 'linked.txt' })).status, 400);
+  assert.equal((await post(base, '/api/run', {}, { headers: { 'content-type': 'text/plain' } })).status, 415);
+  assert.equal((await fetch(base + '/api/nope')).status, 404);
+  assert.equal((await fetch(base + '/api/run')).status, 405);
+  assert.equal((await fetch(base + '/api/session').then((response) => response.json())).files.length, 0);
+  assert.equal(await readFile(outside, 'utf8'), 'outside');
+
+  await symlink(outside, join(work, 'main.py'));
+  assert.equal((await post(base, '/api/run', {})).status, 403);
+  await rename(work, work + '-old');
+  await symlink(root, work, 'dir');
+  assert.equal((await fetch(base + '/api/session')).status, 403);
+  assert.throws(() => createPadServer({ projectRoot: root, sessionName }), /Symbolic links/);
+  assert.throws(() => createPadServer({ projectRoot: root, sessionName: '../example' }), /session name/);
+});
+
+test('runs Python through uv and collects stdout, stderr, and exit code', async (t) => {
+  const { work, start } = await fixture(t);
+  await writeFile(join(work, 'marker.txt'), 'from work');
+  await writeFile(join(work, 'main.py'), [
+    'from pathlib import Path',
+    'import sys',
+    'print(Path("marker.txt").read_text(), flush=True)',
+    'print("example error", file=sys.stderr)',
+    'sys.exit(7)',
+    '',
+  ].join('\n'));
+  const base = await start();
+  const result = await post(base, '/api/run', {});
+  assert.equal(result.status, 200);
+  const body = await result.json();
+  assert.equal(body.code, 7, body.output);
+  assert.match(body.output, /from work/);
+  assert.match(body.output, /example error/);
+  assert.equal(body.timedOut, false);
+});
+
+test('runs TypeScript with type stripping, a fixed nested entry, and work as cwd', async (t) => {
+  const { work, start } = await fixture(t);
+  await mkdir(join(work, 'src'));
+  await writeFile(join(work, 'src', 'answer.ts'), 'const name: string = "TypeScript"; console.log(name, process.cwd());\n');
+  await writeFile(join(work, 'main.ts'), 'throw new Error("unselected");');
+  const base = await start({ entry: 'src/answer.ts' });
+
+  const session = await fetch(base + '/api/session').then((response) => response.json());
+  assert.equal(session.entry, 'src/answer.ts');
+  const result = await post(base, '/api/run', {}, { headers: { origin: base } });
+  assert.equal(result.status, 200);
+  const body = await result.json();
+  assert.equal(body.code, 0, body.output);
+  assert.equal(body.output.trim(), 'TypeScript ' + await realpath(work));
+  assert.equal(body.timedOut, false);
+});
+
+test('bounds captured output and stops a long-running entry', async (t) => {
+  const { work, start } = await fixture(t);
+  await writeFile(join(work, 'main.ts'), 'console.log("x".repeat(500_000));\n');
+  const base = await start({ runTimeoutMs: 1000 });
+  const session = await fetch(base + '/api/session').then((response) => response.json());
+  assert.equal(session.entry, 'main.ts');
+  const verbose = await post(base, '/api/run', {}).then((response) => response.json());
+  assert.equal(verbose.code, 0, verbose.output.slice(0, 100));
+  assert.ok(verbose.output.length < 150_000);
+  assert.match(verbose.output, /\[output truncated\]/);
+  assert.equal(verbose.timedOut, false);
+
+  await writeFile(join(work, 'main.ts'), 'console.log("started"); while (true) {}\n');
+  const longRun = await post(base, '/api/run', {}).then((response) => response.json());
+  assert.deepEqual(longRun, { code: null, output: 'started\n', timedOut: true });
+});
+
+test('serves a built SPA and its static assets', async (t) => {
+  const { root, start } = await fixture(t);
+  const dist = join(root, 'pad', 'dist');
+  await mkdir(join(dist, 'assets'), { recursive: true });
+  await writeFile(join(dist, 'index.html'), '<!doctype html><title>Pad</title>');
+  await writeFile(join(dist, 'assets', 'script.js'), 'console.log("pad");');
+  await writeFile(join(dist, 'assets', 'style.css'), 'body {}');
+  await writeFile(join(dist, 'assets', 'font.woff2'), Buffer.from([1, 2, 3, 4]));
+  await symlink(join(dist, 'index.html'), join(dist, 'linked.html'));
+  const base = await start();
+  for (const path of ['/', '/nested/route']) {
+    const response = await fetch(base + path);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /^text\/html/);
+    assert.match(await response.text(), /<title>Pad<\/title>/);
+  }
+  const script = await fetch(base + '/assets/script.js');
+  assert.equal(script.status, 200);
+  assert.match(script.headers.get('content-type'), /javascript/);
+  const style = await fetch(base + '/assets/style.css');
+  assert.equal(style.headers.get('content-type'), 'text/css; charset=utf-8');
+  const font = await fetch(base + '/assets/font.woff2');
+  assert.equal(font.headers.get('content-type'), 'font/woff2');
+  assert.deepEqual(Buffer.from(await font.arrayBuffer()), Buffer.from([1, 2, 3, 4]));
+  assert.equal((await fetch(base + '/assets/missing.js')).status, 404);
+  assert.equal((await fetch(base + '/linked.html')).status, 403);
+});
+
+test('reports local faults without logging exercise output or client messages', async (t) => {
+  const { work, start } = await fixture(t);
+  const logs = [];
+  await writeFile(join(work, 'main.ts'), 'throw new Error("private test input")');
+  const base = await start({ log: (line) => logs.push(line) });
+  const result = await post(base, '/api/run', {}).then((response) => response.json());
+  assert.equal(result.code, 1);
+  assert.match(result.output, /private test input/);
+  assert.equal((await post(base, '/api/fault', { kind: 'private message' })).status, 400);
+  assert.equal((await post(base, '/api/fault', { kind: 'browser', message: 'private' })).status, 400);
+  assert.deepEqual(logs, []);
+  for (const kind of ['browser', 'asset', 'promise']) {
+    assert.equal((await post(base, '/api/fault', { kind })).status, 200);
+    assert.equal(logs.at(-1), '[pad] ' + kind + ' error. Check the browser console.');
+  }
+});

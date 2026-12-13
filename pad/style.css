@@ -1,0 +1,109 @@
+.app {
+  --ink: #202332;
+  --muted: #667084;
+  --rule: #e5e7ee;
+  --surface: #f8f9fc;
+  --accent: #5057bf;
+  color: var(--ink);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.app [hidden] { display: none }
+.app :is(header,main,aside) button {
+  cursor: pointer;
+  background: none;
+  padding: 6px;
+  color: inherit;
+  border: 0;
+  font: inherit;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.app :is(header,main,aside) button:hover { background-color: #e9ebf3 }
+.app button:focus-visible { outline: 2px solid var(--accent) }
+.app svg { flex-shrink: 0 }
+.app header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--rule);
+}
+.brand, .actions, .timer, .bar, .bar small, .app nav { display: flex; align-items: center }
+.brand { gap: 10px; font-size: 16px; font-weight: 650; letter-spacing: -.45px }
+.brand span {
+  display: grid; place-items: center; background: var(--accent);
+  color: white; width: 30px; height: 30px; border-radius: 9px;
+}
+.app nav { padding: 3px; gap: 3px; background: #f1f2f7; border-radius: 9px; color: #535d70 }
+.app nav button { padding: 5px 14px; font-weight: 500; font-size: 13px }
+.app nav button[aria-pressed=true] { color: var(--accent); background: white; box-shadow: 0 1px 4px #14183622 }
+.actions { justify-self: end; gap: 16px }
+.timer { font-variant-numeric: tabular-nums; color: #525c70; font-size: 13px }
+.actions button.run { background: var(--accent); color: white; padding: 7px 19px; font-weight: 550 }
+.actions button.run:hover { background: #4249a6 }
+.actions button:disabled { opacity: .6 }
+.workspace, .drawing, .editor, .app main { flex: 1; min-height: 0; min-width: 0 }
+.workspace { display: flex }
+.app main, .app aside { display: flex; flex-direction: column }
+.app aside {
+  width: clamp(190px, 19vw, 285px);
+  background: var(--surface);
+  border-right: 1px solid var(--rule);
+}
+.bar { height: 44px; flex-shrink: 0; padding: 0 14px; border-bottom: 1px solid var(--rule); gap: 10px; font-size: 13px }
+.bar button { color: var(--muted) }
+.app aside .bar { padding: 0 12px 0 20px; justify-content: space-between; border-color: transparent }
+.bar strong { font-weight: 550 }
+.bar small { margin-left: auto; font-size: 12px; color: var(--muted); gap: 4px }
+.path { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500 }
+.tree { padding: 4px 10px; overflow: auto; font-size: 13px; color: #40495b }
+.tree details > div { margin-left: 16px }
+.tree summary { list-style: none; display: flex; align-items: center; gap: 7px; padding: 6px; cursor: pointer }
+.tree summary::-webkit-details-marker { display: none }
+.tree summary svg { color: var(--muted) }
+.tree details:not([open]) > summary svg:first-child, .output button[aria-expanded=false] svg:last-child { transform: rotate(-90deg) }
+.app .tree button { width: 100%; gap: 9px; padding-left: 14px; min-width: fit-content }
+.tree b { font: 700 10px/1.5 ui-monospace, monospace; color: #2671b9 }
+.tree b.python { color: #1f7870 }
+.tree button[aria-current=true] { background: #e9eafc; color: #393f9e; font-weight: 550 }
+.session { padding: 14px 20px; margin-top: auto; color: var(--muted); font-size: 12px; text-transform: capitalize; overflow-wrap: anywhere }
+.output { border-top: 1px solid var(--rule) }
+.output button { font-weight: 550; color: var(--ink) }
+.output span { font-size: 12px; font-variant-numeric: tabular-nums }
+.success { color: #1a7556 }
+.failure, .warning { color: #a53535 }
+.warning { background: #fff4f4; padding: 6px 18px }
+.app main > pre {
+  overflow: auto; padding: 15px 22px; height: clamp(85px, 20vh, 300px);
+  margin: 0; font: 13px/1.65 ui-monospace, Menlo, monospace;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.app pre span { color: var(--muted) }
+.app article {
+  width: min(680px, 85%); margin: 0 auto; overflow: auto; white-space: pre-wrap;
+  overflow-wrap: anywhere; padding: 32px 0; font-size: 16px; line-height: 1.75;
+}
+.app article h1 { text-transform: capitalize; font-size: 26px; letter-spacing: -.6px }
+@media (max-width: 830px) {
+  .app header { padding: 10px; gap: 5px }
+  .brand { font-size: 0 }
+  .actions { gap: 5px }
+  .app nav button { padding: 5px 8px }
+}
+@media (max-width: 590px) {
+  .app header { grid-template-columns: auto 1fr }
+  .brand { display: none }
+  .app nav button svg, .timer button svg { display: none }
+  .actions button.run { padding: 6px 10px }
+  .app aside { width: 140px }
+  .bar { padding: 0 6px; gap: 3px }
+  .bar small { font-size: 10px }
+  .tree { padding: 4px }
+}

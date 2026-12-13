@@ -1,0 +1,98 @@
+# Implementation Loop
+
+Practise software engineering interviews with your coding agent.
+Write Python or TypeScript by hand. Ask for help at any time.
+
+## Start
+
+1. Clone this repository.
+2. Open the folder in your coding agent.
+3. Ask the agent to start a session.
+
+> I have 30 minutes. Give me a Python program to debug. Let me try it before you give me a hint.
+
+If your agent does not read repository instructions, ask it to read [AGENTS.md](AGENTS.md).
+
+You can share a job description or interview instructions.
+Remove private information first.
+The agent prepares an exercise and opens a local coding pad.
+Use the chat for questions, hints, and feedback.
+
+## Use the pad
+
+- **Brief** shows the task.
+- **Code** lets you edit files without code completion. The pad saves your changes automatically.
+- **Run** starts the file shown next to the output. In the editor, press Command+Enter or Ctrl+Enter.
+- **Draw** opens a shared Excalidraw drawing. Ask the agent to show a part of the design.
+- **Timer** starts when you select the clock. Select it again to pause.
+
+The agent can also make an interactive HTML explanation. Ask it to show how a value changes, for example.
+
+## Continue your practice
+
+Open a new chat in the same folder. Ask the agent to continue your last session or suggest a new exercise.
+
+The agent keeps your work in `_local/`. Git ignores this folder.
+
+| Location | Contents |
+| --- | --- |
+| `profile.md` | Your goals and preferences |
+| `progress.md` | Observations and links to earlier work |
+| `context/` | Material that you choose to keep |
+| `sessions/` | Exercises, code, drawings, and feedback |
+
+Your agent can send information to its provider. Check the agent's privacy settings before you share sensitive information.
+A new clone does not include your local files. Keep a separate backup if you need one.
+
+## Local setup
+
+Your agent can do these steps for you.
+Use Node.js 24 or later, pnpm 11, and uv.
+Run these commands from the repository root after you clone the repository or change dependencies.
+
+```sh
+uv sync --locked
+pnpm install --frozen-lockfile
+pnpm build
+```
+
+For an existing session, replace `<session-name>` with the folder name under `_local/sessions/`.
+
+```sh
+pnpm pad <session-name>
+```
+
+Open the address in the terminal. Press Ctrl+C in the terminal to stop the server.
+
+The pad opens the files in the session's `work/` folder.
+It runs `main.py` or `main.ts` from that folder.
+To select a different file, add its relative path after the session name.
+Node removes TypeScript types. It does not check them.
+
+**Run only code that you trust.** Programs have your local permissions.
+The pad stops a run after 5 seconds. It keeps up to 128 KiB of output.
+
+## Report a problem
+
+The pad sends browser error categories to the local server. The server prints them in the terminal.
+The pad sends no report to GitHub.
+
+If a problem occurs, ask your agent to help you continue.
+For a repeatable problem, check the [open issues](https://github.com/sqlanyone/implementation-loop/issues).
+If no issue describes the problem, please open one.
+Use sample data. Include the steps, the expected result, and the actual result.
+Remove private information before you post.
+
+## Check a change
+
+Run `pnpm build` and `pnpm test` after setup.
+The tests use temporary files and a local server.
+
+To check your local Git identity and staged files before each commit, enable the hook.
+
+```sh
+git config --local core.hooksPath scripts/hooks
+```
+
+The hook requires a [GitHub noreply address](https://docs.github.com/en/account-and-profile/reference/email-addresses-reference).
+It checks for private folders, email addresses, and local paths. Inspect each change for other private information.

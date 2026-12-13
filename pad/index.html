@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Implementation Loop</title>
+    <link rel="icon" href="data:,">
+    <script>
+      window.EXCALIDRAW_ASSET_PATH = '/excalidraw-assets/'
+      // Send only the fault category to the local server, even if the app cannot start.
+      const reported = new Set()
+      function reportFault(kind) {
+        if (reported.has(kind)) return
+        reported.add(kind)
+        setTimeout(() => reported.delete(kind), 5000)
+        fetch('/api/fault', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind }),
+        }).catch(() => {})
+      }
+      window.addEventListener('error', event => {
+        if (event.target === window) reportFault('browser')
+        else if (['SCRIPT', 'LINK'].includes(event.target.tagName)) reportFault('asset')
+      }, true)
+      window.addEventListener('unhandledrejection', () => reportFault('promise'))
+    </script>
+    <script type="module" src="/main.jsx"></script>
+  </head>
+  <body style="margin:0"><div id="root"></div></body>
+</html>

@@ -1,0 +1,11 @@
+_local/
+_agentic/
+.env
+.env.*
+.venv/
+__pycache__/
+*.py[cod]
+node_modules/
+pad/dist/
+.DS_Store
+.pnpm-store/

@@ -1,0 +1,26 @@
+---
+name: explainer
+description: Make a local HTML explanation of a program, test, or design decision.
+---
+
+# Explain a concept
+
+Use the learner's question and their current code.
+Choose one small example that shows the cause of the result.
+Check the example against the code.
+
+Create a separate HTML file in the current session folder.
+Keep the file outside `work/`.
+Use a different file name for each explanation.
+
+Put the styles, scripts, and diagrams in the file.
+Use sample data. Do not use external services.
+Show the initial state and the result.
+For a sequence, let the learner go forward and back.
+Use text labels for changes. Make each control accessible with the keyboard.
+
+Open the file locally. Check the controls and the result.
+Give the learner a link to the file.
+Ask what they think will happen if an input changes.
+
+See [HTML Effectiveness](https://github.com/ThariqS/html-effectiveness) for examples.
