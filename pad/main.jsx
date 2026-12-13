@@ -89,9 +89,11 @@ function Tree({ paths, current, select, base = '' }) {
       <summary><Icon name="arrow" size={12}/><Icon name="folder"/>{name}</summary>
       <div><Tree paths={children} current={current} select={select} base={path + '/'}/></div>
     </details>
-    const ext = name.split('.').pop()
+    const dot = name.lastIndexOf('.')
+    const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
+    const lang = ext === 'py' ? 'PY' : ['ts', 'mts', 'cts'].includes(ext) ? 'TS' : '·'
     return <button key={path} title={path} aria-current={path === current} onClick={() => select(path)}>
-      <b className={ext === 'py' ? 'python' : ''}>{['ts', 'py'].includes(ext) ? ext.toUpperCase() : '·'}</b>{name}
+      <b className={ext === 'py' ? 'python' : ''}>{lang}</b>{name}
     </button>
   })
 }
@@ -154,7 +156,7 @@ function App() {
         {files && <aside>
           <div className="bar">
             <strong>Files</strong>
-            <button aria-label="New file" title="New file" onClick={() => {
+            <button aria-label="New file" title="New file" disabled={!session} onClick={() => {
               const path = window.prompt('File name or path in an existing folder')?.trim()
               if (path) select(path, true)
             }}><Icon name="plus"/></button>
@@ -186,7 +188,7 @@ function App() {
       <article hidden={code && (!pinned || !session?.brief)} className={code ? 'pinned' : ''} aria-label="Exercise brief">
         <div className="bar">
           <strong>Brief</strong>
-          {session?.brief && <button onClick={() => { pin(!pinned); show('Code') }}>
+          {session?.brief && <button onClick={() => { if (!pinned) show('Code'); pin(!pinned) }}>
             <Icon name="pin"/>{pinned ? 'Unpin' : 'Pin to editor'}
           </button>}
         </div>

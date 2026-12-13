@@ -370,4 +370,33 @@ test('reports local faults without logging exercise output or client messages', 
     assert.equal((await post(base, '/api/fault', { kind })).status, 200);
     assert.equal(logs.at(-1), '[pad] ' + kind + ' error. Check the browser console.');
   }
+  assert.equal((await fetch(base + '/api/fault')).status, 405);
+});
+
+test('handles duplicate creates, reserved names, invalid brief, and work/pyproject.toml', async (t) => {
+  const { session, work, start } = await fixture(t);
+  await writeFile(join(work, 'main.py'), 'print("ok")\n');
+  await writeFile(join(work, 'pyproject.toml'), '[project]\nname = "exercise"\nversion = "0.1.0"\n');
+  await writeFile(join(session, 'brief.md'), Buffer.from([0xff, 0xfe, 0x00]));
+  const base = await start();
+
+  const info = await fetch(base + '/api/session');
+  assert.equal(info.status, 200);
+  const body = await info.json();
+  assert.match(body.brief, /not UTF-8/);
+  assert.deepEqual(body.files, ['main.py', 'pyproject.toml']);
+
+  const duplicate = await post(base, '/api/file?path=main.py', { text: '', previous: null });
+  assert.equal(duplicate.status, 409);
+  assert.equal((await duplicate.json()).error, 'File already exists.');
+
+  for (const bad of ['CON', 'NUL.py', 'main.py.', 'main.py ']) {
+    const response = await post(base, '/api/file?path=' + encodeURIComponent(bad), { text: '', previous: null });
+    assert.equal(response.status, 400);
+  }
+
+  const run = await post(base, '/api/run', {}).then((response) => response.json());
+  assert.equal(run.code, 0);
+  assert.equal(run.output.trim(), 'ok');
+  await assert.rejects(readFile(join(work, '.venv', 'pyvenv.cfg')), { code: 'ENOENT' });
 });

@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Implementation Loop · Software engineering interview practice</title>
 <meta name="description" content="Practice software engineering interviews with your coding agent. Write Python or TypeScript by hand in a local coding pad.">
+<meta property="og:title" content="Implementation Loop · Software engineering interview practice">
+<meta property="og:description" content="Practice software engineering interviews with your coding agent. Write Python or TypeScript by hand in a local coding pad.">
+<meta property="og:type" content="website">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <style>
 *{box-sizing:border-box}
@@ -182,7 +185,7 @@ footer a:last-child{margin-right:0}
   .preview{padding:12px}
   .toolbar{padding:8px 10px}
   .toolbar button{padding:5px 10px}
-  .screen{min-height:200px}
+  .screen,#draw{min-height:200px}
   .caption{margin:10px 2px 0}
   .caption span:last-child{display:none}
   pre{font-size:clamp(11px,3vw,13px)}
@@ -286,17 +289,19 @@ toggle.onclick = () => {
   document.querySelector('.caption span:last-child').textContent = fixed ? '02 / 02' : '01 / 02'
 }
 const copy = document.querySelector('#copy')
+let copyTimer
 copy.onclick = async () => {
   const command = document.querySelector('#clone')
+  clearTimeout(copyTimer)
   try {
     await navigator.clipboard.writeText(command.textContent)
     copy.querySelector('span').textContent = 'Copied'
-    setTimeout(() => copy.querySelector('span').textContent = 'Copy git clone', 2000)
   } catch {
     command.scrollIntoView()
     window.getSelection().selectAllChildren(command)
     copy.querySelector('span').textContent = 'Command selected'
   }
+  copyTimer = setTimeout(() => copy.querySelector('span').textContent = 'Copy git clone', 2000)
 }
 </script>
 </body>

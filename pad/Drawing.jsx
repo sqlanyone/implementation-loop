@@ -48,10 +48,12 @@ export default function Drawing({ active }) {
     diskText: null,
     saved: null,
     current: null,
+    attempt: undefined,
     timer: null,
     saving: false,
     reading: false,
     conflict: false,
+    blocked: false,
   });
   const [scene, setScene] = useState(null);
   const [issue, setIssue] = useState(null);
@@ -67,12 +69,26 @@ export default function Drawing({ active }) {
 
   const save = useCallback(async function save() {
     const sync = drawing.current;
-    if (sync.saving || sync.conflict || sync.saved === sync.current) return;
+    if (sync.saving || sync.conflict || sync.blocked) return;
+    if (sync.attempt === undefined && sync.saved === sync.current) return;
     if (sync.active && isEditing(sync.api)) return;
 
-    const text = sync.current;
     sync.saving = true;
     try {
+      if (sync.attempt !== undefined) {
+        if (await readDrawing() === sync.attempt) {
+          sync.diskText = sync.attempt;
+          sync.saved = sync.attempt;
+        }
+        sync.attempt = undefined;
+      }
+      if (sync.saved === sync.current) {
+        sync.blocked = false;
+        setIssue(null);
+        return;
+      }
+      const text = sync.current;
+      sync.attempt = text;
       try {
         await requestDrawing({
           method: 'POST',
@@ -85,13 +101,17 @@ export default function Drawing({ active }) {
       }
       sync.diskText = text;
       sync.saved = text;
+      sync.attempt = undefined;
+      sync.blocked = false;
       setIssue(null);
       if (sync.current !== text) {
         clearTimeout(sync.timer);
         sync.timer = setTimeout(save, saveDelay);
       }
     } catch (error) {
+      if (error.status && error.status !== 409) sync.attempt = undefined;
       sync.conflict = error.status === 409;
+      sync.blocked = [400, 403, 413, 415].includes(error.status);
       setIssue(sync.conflict
         ? { kind: 'conflict', message: 'The drawing file changed while you were editing. Your edits are still on this canvas.' }
         : { kind: 'save', message: `Couldn’t save the drawing. ${error.message}` });
@@ -119,11 +139,13 @@ export default function Drawing({ active }) {
         sync.diskText = text;
         sync.saved = null;
         sync.current = null;
+        sync.attempt = undefined;
         sync.api = null;
         sync.scene = next;
         setScene(next);
       }
       sync.conflict = false;
+      sync.blocked = false;
       setIssue(null);
     } catch (error) {
       if (safeToApply()) {
@@ -142,7 +164,8 @@ export default function Drawing({ active }) {
     sync.active = active;
 
     function syncFile() {
-      if (sync.current !== sync.saved) void save();
+      if (document.hidden) return;
+      if (sync.attempt !== undefined || sync.current !== sync.saved) void save();
       else if (active) void refresh();
     }
 
@@ -177,6 +200,7 @@ export default function Drawing({ active }) {
     if (sync.saved === null) sync.saved = text;
     if (sync.current === text) return;
     sync.current = text;
+    sync.blocked = false;
     clearTimeout(sync.timer);
     if (text !== sync.saved && !sync.conflict) sync.timer = setTimeout(save, saveDelay);
   }
@@ -187,7 +211,7 @@ export default function Drawing({ active }) {
     link.href = url;
     link.download = 'drawing-edits.excalidraw';
     link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 
   return (

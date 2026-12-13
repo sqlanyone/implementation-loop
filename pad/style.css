@@ -118,7 +118,7 @@
   flex-direction: column;
 }
 .app [hidden] { display: none }
-.app :is(header, main, aside, article, .drawing-notice) button {
+.app :where(header, main, aside, article, .drawing-notice) button {
   cursor: pointer;
   background: none;
   padding: 6px 8px;
@@ -430,11 +430,11 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .app :is(header, main, aside, article, .drawing-notice) button {
+  .app :where(header, main, aside, article, .drawing-notice) button {
     transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
                 border-color 140ms cubic-bezier(0.16, 1, 0.3, 1);
   }
-  .app :is(header, main, aside, article) button:not(.run):not(:disabled):not([aria-pressed=true]):not([aria-current=true]):hover,
+  .app :where(header, main, aside, article) button:not(.run):not(.cm-button):not(:disabled):not([aria-pressed=true]):not([aria-current=true]):hover,
   .tree summary:hover {
     background-color: var(--surface-subtle);
   }

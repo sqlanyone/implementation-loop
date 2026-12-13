@@ -39,6 +39,7 @@ export function useWorkspace() {
   const switching = useRef(false)
   const pending = useRef(null)
   const timeout = useRef(null)
+  const skipped = useRef({ revision: null, paths: new Set() })
 
   function display(doc) {
     openFile.current = doc
@@ -68,7 +69,8 @@ export function useWorkspace() {
         setError('')
       } catch (e) {
         display(doc)
-        const message = e.message + ' Copy your edits before you reload the page.'
+        const reason = /[.!?]$/.test(e.message) ? e.message : e.message + '.'
+        const message = reason + ' Copy your edits before you reload the page.'
         setError(message)
         throw new Error(message)
       } finally {
@@ -98,11 +100,13 @@ export function useWorkspace() {
       display({ path, text, saved: text })
       if (create) {
         edits.current++
-        setSession(s => ({ ...s, files: [...new Set([...s.files, path])].sort() }))
+        setSession(s => s ? { ...s, files: [...new Set([...s.files, path])].sort() } : s)
       }
       setError('')
+      return true
     } catch (e) {
       setError(e.message)
+      return false
     } finally {
       switching.current = false
     }
@@ -141,13 +145,32 @@ export function useWorkspace() {
           setResult(last => last && !last.stale && last.revision !== info.revision
             ? { ...last, stale: true } : last)
         }
+        if (skipped.current.revision !== info.revision) {
+          skipped.current = { revision: info.revision, paths: new Set() }
+        }
         const doc = openFile.current
-        if (!doc) await select(info.files.includes(info.entry) ? info.entry : info.files[0] || info.entry)
-        else if (!switching.current && !dirty(doc) && !pending.current) {
-          const before = doc.saved
-          const { text } = await api(fileUrl(doc.path))
-          if (doc === openFile.current && !dirty(doc) && doc.saved === before && text !== before) {
-            display({ path: doc.path, text, saved: text })
+        if (!doc) {
+          const candidates = info.files.includes(info.entry)
+            ? [info.entry, ...info.files.filter(f => f !== info.entry)]
+            : info.files
+          const next = candidates.find(f => !skipped.current.paths.has(f))
+          if (next && !await select(next)) skipped.current.paths.add(next)
+        } else if (!switching.current && !pending.current) {
+          if (!info.files.includes(doc.path)) {
+            if (!dirty(doc)) {
+              const fallback = info.files.includes(info.entry) ? info.entry : info.files[0]
+              if (fallback) await select(fallback)
+              else {
+                openFile.current = null
+                setFile(null)
+              }
+            }
+          } else if (!dirty(doc)) {
+            const before = doc.saved
+            const { text } = await api(fileUrl(doc.path))
+            if (doc === openFile.current && !dirty(doc) && doc.saved === before && text !== before) {
+              display({ path: doc.path, text, saved: text })
+            }
           }
         }
         setPollError('')

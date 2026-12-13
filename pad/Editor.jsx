@@ -47,6 +47,7 @@ const theme = EditorView.theme({
   '.cm-panels.cm-panels-top': { borderBottom: '1px solid var(--rule)' },
   '.cm-searchMatch': { backgroundColor: 'var(--status-stale-bg)', outline: '1px solid var(--status-stale-border)' },
   '.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: 'var(--code-selection)' },
+  '.cm-selectionMatch': { backgroundColor: 'var(--accent-soft)' },
   '.cm-textfield': {
     backgroundColor: 'var(--sheet)',
     color: 'var(--ink)',

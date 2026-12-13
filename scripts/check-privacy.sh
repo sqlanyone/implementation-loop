@@ -17,7 +17,7 @@ if [ -n "$private" ]; then
   exit 1
 fi
 
-pattern='([/\\][Uu]sers[/\\]+|/[h]ome/)[^/\\]+[/\\]|[[:alnum:]_.%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}'
+pattern='([/\\][Uu]sers[/\\]+|/[h]ome/)[^/\\[:space:]'\''"]+|[[:alnum:]_.%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}'
 # Accept only these complete upstream notices in the license file.
 # Keep the scan output private. It can contain personal information.
 matches=$(git grep --cached -IhE "$pattern" -- THIRD_PARTY_NOTICES.md || [ "$?" = 1 ])

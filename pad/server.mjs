@@ -43,8 +43,11 @@ class RequestError extends Error {
   }
 }
 
+const reservedWindowsName = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
+
 function visibleName(name) {
-  return name && !name.startsWith('.') && !/[\u0000-\u001f\u007f\\:*?"<>|]/u.test(name);
+  return name && !name.startsWith('.') && !/[ .]$/.test(name) &&
+    !reservedWindowsName.test(name) && !/[\u0000-\u001f\u007f\\:*?"<>|]/u.test(name);
 }
 
 function visibleParts(value) {
@@ -132,10 +135,11 @@ function saveText(root, parts, body, absentText) {
 
   const parent = inspectPath(root, parts.slice(0, -1), { directory: true }).path;
   const target = join(parent, parts.at(-1));
+  const conflictMessage = previous === null ? 'File already exists.' : 'File changed since it was read.';
   const sameVersion = () => {
     const current = inspectPath(root, parts, { missing: true });
     if (readText(current, absentText) !== previous) {
-      throw new RequestError(409, 'File changed since it was read.');
+      throw new RequestError(409, conflictMessage);
     }
     return current;
   };
@@ -155,7 +159,7 @@ function saveText(root, parts, body, absentText) {
         linkSync(temporary, target);
       } catch (error) {
         if (error.code !== 'EEXIST') throw error;
-        throw new RequestError(409, 'File changed since it was read.');
+        throw new RequestError(409, conflictMessage);
       }
     }
   } finally {
@@ -223,14 +227,28 @@ function findUv() {
   return null;
 }
 
-function runFile(file, cwd, timeoutMs, signal) {
+function findVenvPython(root) {
+  const executable = resolve(root, '.venv', windows ? 'Scripts' : 'bin', windows ? 'python.exe' : 'python');
+  try {
+    if (!statSync(executable).isFile()) return null;
+    accessSync(executable, constants.X_OK);
+    return executable;
+  } catch {
+    return null;
+  }
+}
+
+function runFile(file, cwd, timeoutMs, signal, root) {
   const python = extname(file) === '.py';
-  const command = python ? findUv() : process.execPath;
+  const venvPython = python ? findVenvPython(root) : null;
+  const command = python ? (venvPython ?? findUv()) : process.execPath;
   if (!command) {
     return Promise.resolve({ output: "uv was not found on the server's PATH.\n", code: null, timedOut: false });
   }
   const args = python
-    ? ['run', '--offline', '--no-sync', '--no-cache', '--no-env-file', 'python', '-B', file]
+    ? (venvPython
+      ? ['-B', file]
+      : ['run', '--no-project', '--offline', '--no-cache', '--no-env-file', 'python', '-B', file])
     : ['--', file];
   // Node forwards this coverage setting unless the spawn environment overrides it.
   const env = { NODE_V8_COVERAGE: undefined };
@@ -362,11 +380,21 @@ export function createPadServer({
 
       if (path === '/api/session' && request.method === 'GET') {
         const brief = inspectPath(root, [...session, 'brief.md'], { missing: true });
+        let briefText = '';
+        try {
+          briefText = readText(brief, '');
+        } catch (error) {
+          if (error instanceof RequestError && (error.status === 413 || error.status === 415)) {
+            briefText = 'Could not display brief.md because the file is too large or not UTF-8 text.';
+          } else {
+            throw error;
+          }
+        }
         sendJson(response, 200, {
           name: sessionName,
           entry,
           ...workspaceSnapshot(root, work),
-          brief: readText(brief, ''),
+          brief: briefText,
         });
         return;
       }
@@ -410,7 +438,7 @@ export function createPadServer({
         const { revision } = workspaceSnapshot(root, work);
         running = true;
         try {
-          const result = await runFile(file, cwd, runTimeoutMs, signal);
+          const result = await runFile(file, cwd, runTimeoutMs, signal, root);
           sendJson(response, 200, { ...result, revision });
         } finally {
           running = false;
@@ -418,13 +446,15 @@ export function createPadServer({
         return;
       }
 
-      if (['/api/session', '/api/file', '/api/drawing', '/api/run'].includes(path)) {
+      if (['/api/session', '/api/file', '/api/drawing', '/api/run', '/api/fault'].includes(path)) {
         throw new RequestError(405, 'Method unavailable.');
       }
       throw new RequestError(404, 'Endpoint not found.');
     } catch (error) {
       if (error instanceof RequestError) {
         sendJson(response, error.status, { error: error.message });
+      } else if (request.destroyed || error?.code === 'ECONNRESET' || error?.code === 'ERR_STREAM_PREMATURE_CLOSE') {
+        response.destroy();
       } else {
         log(`[pad] Server error (${error.code || error.name}). Check the local server.`);
         sendJson(response, 500, { error: 'Pad request failed.' });
@@ -446,6 +476,9 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     }
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
+    if (!inspectPath(realpathSync(projectDirectory), ['pad', 'dist', 'index.html'], { missing: true })) {
+      console.error('Pad is not built yet. Run pnpm build first.');
+    }
     server.listen(0, loopback, () => console.log(`http://${loopback}:${server.address().port}`));
   } catch (error) {
     console.error(error.message);
