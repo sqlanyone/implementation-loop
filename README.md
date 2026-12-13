@@ -6,7 +6,7 @@ Write Python or TypeScript by hand. Ask for help at any time.
 ## Start
 
 1. Clone this repository.
-2. Open the folder in your coding agent.
+2. Open the folder in a local coding agent (such as Codex, Claude Code, or Cursor), not a general chat window.
 3. Ask the agent to start a session.
 
 > I have 30 minutes. Give me a Python program to debug. Let me try it before you give me a hint.
@@ -20,7 +20,7 @@ Use the chat for questions, hints, and feedback.
 
 ## Use the pad
 
-- **Brief** shows the task. Select **Pin to editor** to keep it visible while you code.
+- **Brief** shows the task. On wide screens, it starts pinned beside the editor. Select **Unpin** or **Pin to editor** to toggle it.
 - **Code** lets you edit files without code completion. The pad saves your changes automatically.
 - **Run** starts the file shown next to the output. In the editor, press Command+Enter or Ctrl+Enter.
 - **Draw** opens a shared Excalidraw drawing. Ask the agent to show a part of the design.

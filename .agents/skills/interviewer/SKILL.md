@@ -17,6 +17,7 @@ For a new learner, start with a short question.
 
 > Do you have interview instructions or a job description that you can share? You can remove private information first.
 
+If the learner asks what this workspace does or how to try it, explain it in two short sentences and offer to open a 10-minute Python or TypeScript warm-up in the pad.
 Ask about the language and the available time if necessary.
 If the learner has no job description, start with a general task.
 Offer a timed interview or help as they work.
@@ -48,7 +49,7 @@ Reuse an attempt only when the learner wants to continue it.
 
 - Write the task in `brief.md`. Include the expected result and one example. The pad shows plain text.
 - Put the learner's files in `work/`. Keep any solution or later question outside this folder.
-- Use `work/main.py` or `work/main.ts` to run the example or tests. Prefer the standard library.
+- Use `work/main.py` or `work/main.ts` to run the example or tests. Prefer the standard library. Exit with a non-zero status code when any test fails (for example, `raise SystemExit(1)` or `process.exitCode = 1`).
 - For TypeScript, include the file extension in local imports. Use types that Node can remove.
 
 Inspect the starter and its dependencies before you run it.
@@ -61,7 +62,7 @@ Correct errors in the exercise before you open the pad.
 
 ## Start the pad
 
-Use the setup commands in [README.md](../../../README.md) when necessary.
+Use the setup commands in [README.md](../../../README.md) when necessary. Do the setup, build, and server start yourself instead of asking the learner to run commands.
 From the repository root, run `pnpm pad <session-name>` in the background.
 Replace `<session-name>` with the folder name only.
 Open the local address that the command prints.

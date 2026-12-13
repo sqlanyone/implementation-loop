@@ -101,7 +101,7 @@ function App() {
   const [tab, show] = useState('Code')
   const [draw, initDraw] = useState(false)
   const [files, toggle] = useState(() => window.innerWidth > 650)
-  const [pinned, pin] = useState(false)
+  const [pinned, pin] = useState(() => window.innerWidth > 830)
   const [output, expand] = useState(true)
   const [runError, setRunError] = useState('')
   const [running, setRunning] = useState(false)
@@ -183,12 +183,12 @@ function App() {
             <span>Choose Run or press {navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} + Enter in the editor.</span>}</pre>}
         </main>
       </div>
-      <article hidden={code && !pinned} className={code ? 'pinned' : ''} aria-label="Exercise brief">
+      <article hidden={code && (!pinned || !session?.brief)} className={code ? 'pinned' : ''} aria-label="Exercise brief">
         <div className="bar">
           <strong>Brief</strong>
-          <button onClick={() => { pin(!pinned); show('Code') }}>
+          {session?.brief && <button onClick={() => { pin(!pinned); show('Code') }}>
             <Icon name="pin"/>{pinned ? 'Unpin' : 'Pin to editor'}
-          </button>
+          </button>}
         </div>
         <div className="brief" tabIndex={0}>
           <h1>{title}</h1>
