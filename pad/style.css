@@ -11,7 +11,7 @@
   flex-direction: column;
 }
 .app [hidden] { display: none }
-.app :is(header,main,aside) button {
+.app :is(header,main,aside,article) button {
   cursor: pointer;
   background: none;
   padding: 6px;
@@ -24,8 +24,8 @@
   gap: 7px;
   white-space: nowrap;
 }
-.app :is(header,main,aside) button:hover { background-color: #e9ebf3 }
-.app button:focus-visible { outline: 2px solid var(--accent) }
+.app :is(header,main,aside,article) button:hover { background-color: #e9ebf3 }
+.app :is(button,pre,.brief,summary):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
 .app svg { flex-shrink: 0 }
 .app header {
   display: grid;
@@ -49,8 +49,13 @@
 .actions button.run { background: var(--accent); color: white; padding: 7px 19px; font-weight: 550 }
 .actions button.run:hover { background: #4249a6 }
 .actions button:disabled { opacity: .6 }
-.workspace, .drawing, .editor, .app main { flex: 1; min-height: 0; min-width: 0 }
-.workspace { display: flex }
+.panes, .workspace, .drawing, .editor, .app main { flex: 1; min-height: 0; min-width: 0 }
+.panes, .workspace { display: flex }
+.editor { position: relative }
+.editor:focus-within::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 3;
+  outline: 2px solid var(--accent); outline-offset: -2px;
+}
 .app main, .app aside { display: flex; flex-direction: column }
 .app aside {
   width: clamp(190px, 19vw, 285px);
@@ -74,10 +79,12 @@
 .tree b.python { color: #1f7870 }
 .tree button[aria-current=true] { background: #e9eafc; color: #393f9e; font-weight: 550 }
 .session { padding: 14px 20px; margin-top: auto; color: var(--muted); font-size: 12px; text-transform: capitalize; overflow-wrap: anywhere }
-.output { border-top: 1px solid var(--rule) }
+.output { border-top: 1px solid var(--rule); height: auto; min-height: 44px; flex-wrap: wrap; row-gap: 0 }
+.output small { overflow-wrap: anywhere }
 .output button { font-weight: 550; color: var(--ink) }
 .output span { font-size: 12px; font-variant-numeric: tabular-nums }
-.success { color: #1a7556 }
+.success { color: var(--muted) }
+.previous { color: #885412 }
 .failure, .warning { color: #a53535 }
 .warning { background: #fff4f4; padding: 6px 18px }
 .app main > pre {
@@ -86,24 +93,48 @@
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .app pre span { color: var(--muted) }
-.app article {
-  width: min(680px, 85%); margin: 0 auto; overflow: auto; white-space: pre-wrap;
-  overflow-wrap: anywhere; padding: 32px 0; font-size: 16px; line-height: 1.75;
+.app article { width: min(68ch, 94%); margin: 0 auto; display: flex; flex-direction: column; min-height: 0 }
+.app article .bar { justify-content: space-between }
+.app article button { color: var(--accent); font-weight: 550 }
+.brief {
+  overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  padding: 22px 18px; font-size: 16px; line-height: 1.65;
 }
-.app article h1 { text-transform: capitalize; font-size: 26px; letter-spacing: -.6px }
+.brief h1 { margin: 0 0 16px; text-transform: capitalize; font-size: 24px; line-height: 1.25; letter-spacing: -.5px }
+.app .pinned { width: clamp(270px, 28vw, 440px); border-left: 1px solid var(--rule); background: var(--surface) }
+.pinned .brief { font-size: 15px }
+.pinned h1 { font-size: 18px }
 @media (max-width: 830px) {
   .app header { padding: 10px; gap: 5px }
   .brand { font-size: 0 }
   .actions { gap: 5px }
   .app nav button { padding: 5px 8px }
+  .panes { flex-direction: column }
+  .app .pinned { width: 100%; order: -1; max-height: 30%; border: 0; border-bottom: 1px solid var(--rule) }
+  .pinned .brief { padding: 10px 14px }
+  .pinned h1 { margin-bottom: 6px; font-size: inherit }
+  .app .pinned .bar { height: 35px }
 }
 @media (max-width: 590px) {
-  .app header { grid-template-columns: auto 1fr }
   .brand { display: none }
-  .app nav button svg, .timer button svg { display: none }
+  .app nav button svg, .timer button:first-child svg { display: none }
   .actions button.run { padding: 6px 10px }
-  .app aside { width: 140px }
   .bar { padding: 0 6px; gap: 3px }
-  .bar small { font-size: 10px }
+  .bar small { font-size: 12px }
   .tree { padding: 4px }
+  .app header { display: flex; flex-wrap: wrap; justify-content: space-between; padding: 6px }
+  .app main > pre { padding: 10px; height: 16vh }
+  .output span:not(:empty) { padding: 4px 6px; overflow-wrap: anywhere }
+  .app aside { width: min(38vw, 170px) }
+}
+@media (max-height: 500px) {
+  .app header { padding-block: 4px }
+  .app .bar { min-height: 34px; height: auto }
+  .app main > pre { padding: 6px 10px; height: 14vh; min-height: 22px }
+  .editor { min-height: 72px }
+  .workspace { overflow: auto }
+  .pinned .brief { padding-block: 4px }
+}
+@media (forced-colors: active) {
+  .app nav button[aria-pressed=true], .tree button[aria-current=true] { outline: 2px solid Highlight }
 }

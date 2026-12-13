@@ -16,6 +16,9 @@ export function useWorkspace() {
   const [session, setSession] = useState(null)
   const [file, setFile] = useState(null)
   const [error, setError] = useState('')
+  const [result, setResult] = useState(null)
+  const edits = useRef(0)
+  const runs = useRef(0)
   const openFile = useRef(null)
   const switching = useRef(false)
   const pending = useRef(null)
@@ -52,6 +55,7 @@ export function useWorkspace() {
   }
 
   function edit(text) {
+    edits.current++
     const doc = openFile.current
     doc.text = text
     display(doc)
@@ -68,7 +72,10 @@ export function useWorkspace() {
       const { text } = await api(fileUrl(path), create ? { text: '', previous: null } : undefined)
       await flush()
       display({ path, text, saved: text })
-      if (create) setSession(s => ({ ...s, files: [...new Set([...s.files, path])].sort() }))
+      if (create) {
+        edits.current++
+        setSession(s => ({ ...s, files: [...new Set([...s.files, path])].sort() }))
+      }
       setError('')
     } catch (e) {
       setError(e.message)
@@ -77,14 +84,28 @@ export function useWorkspace() {
     }
   }
 
+  async function execute() {
+    await flush()
+    const version = edits.current
+    const output = await api('run', {})
+    runs.current++
+    setResult({ ...output, version })
+  }
+
   useEffect(() => {
     let refreshing = false
     async function refresh() {
       if (refreshing || document.hidden) return
       refreshing = true
       try {
+        const run = runs.current
         const info = await api('session')
         setSession(info)
+        // Ignore a poll that started before a newer result arrived.
+        if (run === runs.current) {
+          setResult(last => last && !last.stale && last.revision !== info.revision
+            ? { ...last, stale: true } : last)
+        }
         const doc = openFile.current
         if (!doc) await select(info.files.includes(info.entry) ? info.entry : info.files[0] || info.entry)
         else if (!switching.current && doc.text === doc.saved && !pending.current) {
@@ -115,5 +136,6 @@ export function useWorkspace() {
       window.removeEventListener('beforeunload', beforeClose)
     }
   }, [])
-  return { session, file, error, select, edit, flush }
+  const stale = result && (result.stale || result.version !== edits.current)
+  return { session, file, error, select, edit, execute, result, stale }
 }

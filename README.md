@@ -20,11 +20,15 @@ Use the chat for questions, hints, and feedback.
 
 ## Use the pad
 
-- **Brief** shows the task.
+- **Brief** shows the task. Select **Pin to editor** to keep it visible while you code.
 - **Code** lets you edit files without code completion. The pad saves your changes automatically.
 - **Run** starts the file shown next to the output. In the editor, press Command+Enter or Ctrl+Enter.
 - **Draw** opens a shared Excalidraw drawing. Ask the agent to show a part of the design.
 - **Timer** starts when you select the clock. Select it again to pause.
+
+To leave the editor with the keyboard, press Escape, then Tab.
+The pad keeps the last output when you edit a file. Run the code again to check your changes.
+An exit code of zero means that the program finished without reporting an error. Check the test output for the results.
 
 The agent can also make an interactive HTML explanation. Ask it to show how a value changes, for example.
 
@@ -69,7 +73,9 @@ It runs `main.py` or `main.ts` from that folder.
 To select a different file, add its relative path after the session name.
 Node removes TypeScript types. It does not check them.
 
-**Run only code that you trust.** Programs have your local permissions.
+**Run only code that you trust.** The pad starts each program with a limited set of environment variables.
+Programs can still read local files and use the network with your permissions.
+For untrusted code, use a separate, disposable environment without private files or network access.
 The pad stops a run after 5 seconds. It keeps up to 128 KiB of output.
 
 ## Report a problem

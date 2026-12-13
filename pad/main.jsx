@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import Editor from './Editor.jsx'
-import { api, useWorkspace } from './workspace.js'
+import { useWorkspace } from './workspace.js'
 import './style.css'
 
 const Drawing = lazy(() => import('./Drawing.jsx'))
@@ -19,6 +19,7 @@ const icons = {
   done: 'M4 12l5 5 11-11',
   terminal: 'M4 5l7 7-7 7M13 19h7',
   pause: 'M8 6v12M16 6v12',
+  pin: 'M9 3h6M10 3v6l-4 5v1h12v-1l-4-5V3M12 15v6',
 }
 
 function Icon({ name, size = 16 }) {
@@ -37,10 +38,10 @@ function Timer() {
   }, [since])
   const fmt = n => String(Math.floor(n)).padStart(2, '0')
   return <div className="timer">
-    <button title={since ? 'Pause timer' : 'Start timer'} onClick={() => start(since ? null : Date.now() - elapsed)}>
+    <button title={since ? 'Pause timer' : 'Start timer'} aria-label={since ? 'Pause timer' : 'Start timer'} onClick={() => start(since ? null : Date.now() - elapsed)}>
       <Icon name={since ? 'pause' : 'time'}/>{fmt(elapsed / 60000)}:{fmt(elapsed / 1000 % 60)}
     </button>
-    {!!elapsed && !since && <button title="Reset timer" onClick={() => set(0)}><Icon name="reset"/></button>}
+    {!!elapsed && !since && <button aria-label="Reset timer" title="Reset timer" onClick={() => set(0)}><Icon name="reset"/></button>}
   </div>
 }
 
@@ -61,12 +62,13 @@ function Tree({ paths, current, select, base = '' }) {
 }
 
 function App() {
-  const { session, file, select, edit, flush, error } = useWorkspace()
+  const { session, file, select, edit, execute, result, stale, error } = useWorkspace()
   const [tab, show] = useState('Code')
   const [draw, initDraw] = useState(false)
-  const [files, toggle] = useState(true)
+  const [files, toggle] = useState(() => window.innerWidth > 650)
+  const [pinned, pin] = useState(false)
   const [output, expand] = useState(true)
-  const [result, setResult] = useState(null)
+  const [runError, setRunError] = useState('')
   const [running, setRunning] = useState(false)
   const busy = useRef(false)
 
@@ -74,13 +76,12 @@ function App() {
     if (busy.current || !file) return
     busy.current = true
     setRunning(true)
-    setResult(null)
+    setRunError('')
     expand(true)
     try {
-      await flush()
-      setResult(await api('run', {}))
+      await execute()
     } catch (e) {
-      setResult({ output: e.message, code: null })
+      setRunError(e.message)
     } finally {
       busy.current = false
       setRunning(false)
@@ -89,7 +90,13 @@ function App() {
 
   const title = session?.name.slice(16).replaceAll('-', ' ')
   const code = tab === 'Code'
-  const status = result?.timedOut ? 'Time limit' : result?.code === null ? 'Run failed' : 'Exit ' + result?.code
+  const status = result?.timedOut ? 'Time limit reached' : result?.code === null ? 'Run interrupted' : 'Exit ' + result?.code
+  const previous = stale || runError || running
+  let summary = result ? status : ''
+  if (runError) summary = result ? 'Previous output' : 'Run failed'
+  if (stale) summary = 'Code changed since this run'
+  if (running) summary = 'Running…'
+
   return <div className="app">
     <header>
       <div className="brand"><span><Icon name="terminal" size={20}/></span>Implementation Loop</div>
@@ -106,40 +113,56 @@ function App() {
       </div>
     </header>
     {error && <div className="warning" role="alert">{error}</div>}
-    <div className="workspace" hidden={!code}>
-      {files && <aside>
+    <div className="panes" hidden={tab === 'Draw'}>
+      <div className="workspace" hidden={!code}>
+        {files && <aside>
+          <div className="bar">
+            <strong>Files</strong>
+            <button aria-label="New file" title="New file" onClick={() => {
+              const path = window.prompt('File name or path in an existing folder')?.trim()
+              if (path) select(path, true)
+            }}><Icon name="plus"/></button>
+          </div>
+          <div className="tree"><Tree paths={session?.files || []} current={file?.path} select={select}/></div>
+          <div className="session">{title}</div>
+        </aside>}
+        <main>
+          <div className="bar">
+            <button aria-label="Toggle files" title="Toggle files" aria-expanded={files} onClick={() => toggle(!files)}><Icon name="panel"/></button>
+            <span className="path">{file?.path}</span>
+            {file && <small>{file.text === file.saved ? <><Icon name="done" size={14}/> Saved</> : 'Unsaved'}</small>}
+          </div>
+          <div className="editor">{file && <Editor active={code} path={file.path} value={file.text} onChange={edit} onRun={run}/>}</div>
+          <div className="bar output">
+            <button aria-expanded={output} onClick={() => expand(!output)}>
+              <Icon name="terminal"/>Output<Icon name="arrow" size={13}/>
+            </button>
+            <small>{session?.entry}</small>
+            <span role="status" className={previous ? 'previous' : result?.code === 0 ? 'success' : 'failure'}>
+              {summary}
+            </span>
+          </div>
+          {runError && !error && <div role="alert" className="warning">Could not run the program. {runError}</div>}
+          {output && <pre tabIndex={0} aria-label="Program output">{running ? 'Running…' : result ? result.output || 'No output.' :
+            <span>Choose Run or press {navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} + Enter in the editor.</span>}</pre>}
+        </main>
+      </div>
+      <article hidden={code && !pinned} className={code ? 'pinned' : ''} aria-label="Exercise brief">
         <div className="bar">
-          <strong>Files</strong>
-          <button title="New file" onClick={() => {
-            const path = window.prompt('File name or path in an existing folder')?.trim()
-            if (path) select(path, true)
-          }}><Icon name="plus"/></button>
-        </div>
-        <div className="tree"><Tree paths={session?.files || []} current={file?.path} select={select}/></div>
-        <div className="session">{title}</div>
-      </aside>}
-      <main>
-        <div className="bar">
-          <button title="Toggle files" aria-expanded={files} onClick={() => toggle(!files)}><Icon name="panel"/></button>
-          <span className="path">{file?.path}</span>
-          {file && <small>{file.text === file.saved ? <><Icon name="done" size={14}/> Saved</> : 'Unsaved'}</small>}
-        </div>
-        <div className="editor">{file && <Editor path={file.path} value={file.text} onChange={edit} onRun={run}/>}</div>
-        <div className="bar output">
-          <button aria-expanded={output} onClick={() => expand(!output)}>
-            <Icon name="terminal"/>Output<Icon name="arrow" size={13}/>
+          <strong>Brief</strong>
+          <button onClick={() => { pin(!pinned); show('Code') }}>
+            <Icon name="pin"/>{pinned ? 'Unpin' : 'Pin to editor'}
           </button>
-          <small>{session?.entry}</small>
-          {result && <span className={result.code === 0 ? 'success' : 'failure'}>{status}</span>}
         </div>
-        {output && <pre role="log">{running ? 'Running…' : result ? result.output || 'No output.' :
-          <span>Choose Run or press {navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} + Enter in the editor.</span>}</pre>}
-      </main>
+        <div className="brief" tabIndex={0}>
+          <h1>{title}</h1>
+          {session?.brief || 'Ask your interview partner for the exercise brief.'}
+        </div>
+      </article>
     </div>
     {draw && <div className="drawing" hidden={tab !== 'Draw'}>
       <Suspense fallback="Opening the drawing…"><Drawing active={tab === 'Draw'}/></Suspense>
     </div>}
-    {tab === 'Brief' && <article><h1>{title}</h1>{session?.brief || 'Ask your interview partner for the exercise brief.'}</article>}
   </div>
 }
 

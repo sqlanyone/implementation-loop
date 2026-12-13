@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { mkdtemp, mkdir, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
 import { createPadServer } from '../pad/server.mjs';
 
@@ -62,7 +62,9 @@ test('reads a session, saves text, and detects stale or conflicting edits', asyn
 
   const session = await fetch(base + '/api/session');
   assert.equal(session.status, 200);
-  assert.deepEqual(await session.json(), {
+  const { revision, ...info } = await session.json();
+  assert.match(revision, /^[a-f0-9]{64}$/);
+  assert.deepEqual(info, {
     name: sessionName,
     entry: 'main.py',
     files: ['main.py', 'support/helpers.py'],
@@ -154,10 +156,12 @@ test('rejects traversal, links, foreign origins, and arbitrary commands', async 
 test('runs Python through uv and collects stdout, stderr, and exit code', async (t) => {
   const { work, start } = await fixture(t);
   await writeFile(join(work, 'marker.txt'), 'from work');
+  await writeFile(join(work, 'helper.py'), 'def message(text):\n    return f"{text} through a local import"\n');
   await writeFile(join(work, 'main.py'), [
     'from pathlib import Path',
     'import sys',
-    'print(Path("marker.txt").read_text(), flush=True)',
+    'from helper import message',
+    'print(message(Path("marker.txt").read_text()), flush=True)',
     'print("example error", file=sys.stderr)',
     'sys.exit(7)',
     '',
@@ -167,7 +171,7 @@ test('runs Python through uv and collects stdout, stderr, and exit code', async 
   assert.equal(result.status, 200);
   const body = await result.json();
   assert.equal(body.code, 7, body.output);
-  assert.match(body.output, /from work/);
+  assert.match(body.output, /from work through a local import/);
   assert.match(body.output, /example error/);
   assert.equal(body.timedOut, false);
 });
@@ -189,6 +193,60 @@ test('runs TypeScript with type stripping, a fixed nested entry, and work as cwd
   assert.equal(body.timedOut, false);
 });
 
+test('exercise runs omit the parent environment and dotenv variables', async (t) => {
+  const marker = 'pad-parent-path-marker';
+  const removed = [
+    'PAD_TEST_SECRET', 'PAD_TEST_DOTENV', 'HOME', 'NODE_OPTIONS', 'NODE_V8_COVERAGE',
+    'PYTHONPATH', 'UV_ENV_FILE',
+  ];
+  const sources = {
+    'main.py': [
+      'import os',
+      `assert not [name for name in ${JSON.stringify(removed)} if name in os.environ]`,
+      `assert ${JSON.stringify(marker)} not in os.environ.get("PATH", "")`,
+      'print("clean")',
+    ],
+    'main.ts': [
+      `const inherited = ${JSON.stringify(removed)}.filter((name) => Object.hasOwn(process.env, name));`,
+      'if (inherited.length || Object.hasOwn(process.env, "PATH")) throw new Error(inherited.join(", "));',
+      'console.log("clean");',
+    ],
+  };
+
+  for (const [entry, source] of Object.entries(sources)) {
+    await t.test(entry, async (t) => {
+      const { root, work, start } = await fixture(t);
+      const dotenv = join(work, '.env');
+      const parent = {
+        PAD_TEST_SECRET: 'dummy',
+        HOME: join(root, 'example-home'),
+        NODE_OPTIONS: '--no-warnings',
+        NODE_V8_COVERAGE: join(root, 'example-coverage'),
+        PYTHONPATH: join(root, 'example-pythonpath'),
+        UV_ENV_FILE: dotenv,
+        PATH: [join(root, marker), process.env.PATH].filter(Boolean).join(delimiter),
+      };
+      const previous = Object.entries(parent).map(([name]) => [name, process.env[name]]);
+      t.after(() => {
+        for (const [name, value] of previous) {
+          if (value === undefined) delete process.env[name];
+          else process.env[name] = value;
+        }
+      });
+      Object.assign(process.env, parent);
+
+      await writeFile(dotenv, 'PAD_TEST_DOTENV=dummy\n');
+      await writeFile(join(work, entry), source.join('\n') + '\n');
+      const base = await start({ entry });
+      const response = await post(base, '/api/run', {});
+      assert.equal(response.status, 200);
+      const { code, output } = await response.json();
+      assert.equal(code, 0, output);
+      assert.match(output, /\bclean\b/);
+    });
+  }
+});
+
 test('bounds captured output and stops a long-running entry', async (t) => {
   const { work, start } = await fixture(t);
   await writeFile(join(work, 'main.ts'), 'console.log("x".repeat(500_000));\n');
@@ -203,7 +261,23 @@ test('bounds captured output and stops a long-running entry', async (t) => {
 
   await writeFile(join(work, 'main.ts'), 'console.log("started"); while (true) {}\n');
   const longRun = await post(base, '/api/run', {}).then((response) => response.json());
-  assert.deepEqual(longRun, { code: null, output: 'started\n', timedOut: true });
+  const { revision, ...completion } = longRun;
+  assert.notEqual(revision, verbose.revision);
+  assert.deepEqual(completion, { code: null, output: 'started\n', timedOut: true });
+});
+
+test('run results refer to the workspace before execution, including other files', async (t) => {
+  const { work, start } = await fixture(t);
+  await writeFile(join(work, 'main.ts'), 'console.log("ready")');
+  await writeFile(join(work, 'input.json'), '[]');
+  const base = await start();
+  const snapshot = () => fetch(base + '/api/session').then(response => response.json());
+  const before = await snapshot();
+  const run = await post(base, '/api/run', {}).then(response => response.json());
+  assert.equal(run.revision, before.revision);
+  assert.equal((await snapshot()).revision, run.revision);
+  await writeFile(join(work, 'input.json'), '[1]');
+  assert.notEqual((await snapshot()).revision, run.revision);
 });
 
 test('serves a built SPA and its static assets', async (t) => {

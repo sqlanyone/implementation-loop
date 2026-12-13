@@ -16,7 +16,9 @@ Use a different file name for each explanation.
 Put the styles, scripts, and diagrams in the file.
 Use sample data. Do not use external services.
 Show the initial state and the result.
-For a sequence, let the learner go forward and back.
+For a sequence, show one step at a time.
+Let the learner go forward and back at their own speed.
+Keep the input visible. Show which line changed the result.
 Use text labels for changes. Make each control accessible with the keyboard.
 
 Open the file locally. Check the controls and the result.

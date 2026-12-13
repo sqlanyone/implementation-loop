@@ -1,15 +1,17 @@
 import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
-  closeSync, constants, fstatSync, linkSync, lstatSync, openSync, readFileSync,
-  readdirSync, realpathSync, renameSync, unlinkSync, writeFileSync,
+  accessSync, closeSync, constants, fstatSync, linkSync, lstatSync, openSync, readFileSync,
+  readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, resolve } from 'node:path';
+import { delimiter, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const projectDirectory = fileURLToPath(new URL('..', import.meta.url));
 const loopback = '127.0.0.1';
+const windows = process.platform === 'win32';
+const systemPath = windows ? '' : '/usr/bin:/bin';
 const maxTextBytes = 4 * 1024 * 1024;
 const maxBodyBytes = 12 * maxTextBytes + 1024;
 const maxOutputBytes = 128 * 1024;
@@ -76,7 +78,7 @@ function listFiles(root, parts, prefix = '') {
   const { path } = inspectPath(root, parts, { directory: true });
   const files = [];
   for (const item of readdirSync(path, { withFileTypes: true })) {
-    if (!visibleName(item.name)) continue;
+    if (!visibleName(item.name) || item.name === '__pycache__') continue;
     const relativePath = prefix + item.name;
     if (item.isDirectory()) {
       files.push(...listFiles(root, [...parts, item.name], relativePath + '/'));
@@ -85,6 +87,17 @@ function listFiles(root, parts, prefix = '') {
     }
   }
   return files;
+}
+
+// Include changes to other files, such as a test edited by the interviewer.
+function workspaceSnapshot(root, work) {
+  const files = listFiles(root, work).sort();
+  const hash = createHash('sha256');
+  for (const name of files) {
+    const { stat } = inspectPath(root, [...work, ...name.split('/')]);
+    hash.update(JSON.stringify([name, stat.size, stat.mtimeMs, stat.ctimeMs]));
+  }
+  return { files, revision: hash.digest('hex') };
 }
 
 function readText(info, absentText) {
@@ -195,14 +208,42 @@ function requestTarget(url) {
   return { path, parts, query: new URLSearchParams(split < 0 ? '' : url.slice(split + 1)) };
 }
 
+function findUv() {
+  const name = windows ? 'uv.exe' : 'uv';
+  for (const entry of (process.env.PATH ?? systemPath).split(delimiter)) {
+    const directory = windows ? entry.replace(/^"(.*)"$/, '$1') : entry;
+    if (!directory) continue;
+    const executable = resolve(directory, name);
+    try {
+      if (!statSync(executable).isFile()) continue;
+      accessSync(executable, constants.X_OK);
+      return executable;
+    } catch {}
+  }
+  return null;
+}
+
 function runFile(file, cwd, timeoutMs) {
   const python = extname(file) === '.py';
-  const command = python ? 'uv' : process.execPath;
-  const args = python ? ['run', '--offline', '--no-sync', 'python', '-B', file] : ['--', file];
-  const processGroup = process.platform !== 'win32';
+  const command = python ? findUv() : process.execPath;
+  if (!command) {
+    return Promise.resolve({ output: "uv was not found on the server's PATH.\n", code: null, timedOut: false });
+  }
+  const args = python
+    ? ['run', '--offline', '--no-sync', '--no-cache', '--no-env-file', 'python', '-B', file]
+    : ['--', file];
+  // Node forwards this coverage setting unless the spawn environment overrides it.
+  const env = { NODE_V8_COVERAGE: undefined };
+  if (windows) {
+    env.SystemRoot = process.env.SystemRoot;
+    env.TEMP = process.env.TEMP ?? process.env.TMP;
+  }
+  if (python && systemPath) env.PATH = systemPath;
+  const processGroup = !windows;
   return new Promise((done) => {
     const child = spawn(command, args, {
       cwd,
+      env,
       detached: processGroup,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -320,7 +361,7 @@ export function createPadServer({
         sendJson(response, 200, {
           name: sessionName,
           entry,
-          files: listFiles(root, work).sort(),
+          ...workspaceSnapshot(root, work),
           brief: readText(brief, ''),
         });
         return;
@@ -349,9 +390,11 @@ export function createPadServer({
         if (running) throw new RequestError(409, 'A run is already in progress.');
         const file = inspectPath(root, [...work, ...entryParts]).path;
         const cwd = inspectPath(root, work, { directory: true }).path;
+        const { revision } = workspaceSnapshot(root, work);
         running = true;
         try {
-          sendJson(response, 200, await runFile(file, cwd, runTimeoutMs));
+          const result = await runFile(file, cwd, runTimeoutMs);
+          sendJson(response, 200, { ...result, revision });
         } finally {
           running = false;
         }

@@ -51,6 +51,9 @@ Reuse an attempt only when the learner wants to continue it.
 - Use `work/main.py` or `work/main.ts` to run the example or tests. Prefer the standard library.
 - For TypeScript, include the file extension in local imports. Use types that Node can remove.
 
+Inspect the starter and its dependencies before you run it.
+Use sample data and local substitutes for external services.
+The pad runs code with the user's permissions. Do not run untrusted submissions on the user's machine.
 Run the starter before the interview.
 Check that each expected failure has the correct cause.
 If necessary, test a solution in a separate copy.
@@ -74,6 +77,7 @@ Ask one question at a time.
 Answer questions about the requirements directly.
 Correct problems with the tools yourself.
 
+Keep hints in the chat. Let the learner choose when to ask for help.
 If the learner requests help, give it.
 A hint, a small example, or a drawing can help.
 If the learner asks for a solution, explain it.
@@ -89,7 +93,10 @@ For an interactive explanation, use the [explainer skill](../explainer/SKILL.md)
 
 Review the code and the test results with the learner.
 Show one decision that worked well.
-If you find a gap, show a specific input or line of code.
+Use one input or line of code to show what happened.
+Explain one possible cause. Make it clear if you need another test to confirm it.
+Check the current files before you use earlier results.
+An exit code of zero alone does not show that the tests passed.
 If you could not run a check, say so.
 Suggest one activity for the next session.
 

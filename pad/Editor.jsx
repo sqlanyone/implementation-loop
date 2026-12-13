@@ -103,9 +103,10 @@ function syncValue(view, value) {
   })
 }
 
-export default function Editor({ path, value, onChange, onRun }) {
+export default function Editor({ active, path, value, onChange, onRun }) {
   const host = useRef(null)
   const editor = useRef(null)
+  const wasActive = useRef(active)
   const callbacks = useRef({ onChange, onRun })
 
   useLayoutEffect(() => {
@@ -167,6 +168,11 @@ export default function Editor({ path, value, onChange, onRun }) {
     }
     syncValue(view, value)
   }, [path, value])
+
+  useLayoutEffect(() => {
+    if (active && !wasActive.current) editor.current.view.focus()
+    wasActive.current = active
+  }, [active])
 
   return <div ref={host} style={{ width: '100%', height: '100%', minWidth: 0, minHeight: 0 }} />
 }
