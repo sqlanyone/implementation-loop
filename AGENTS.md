@@ -39,7 +39,9 @@ Use uv for Python and pnpm for Node.js.
 Follow the [setup and check steps](README.md#local-setup).
 For pad changes, check both languages in a browser.
 
-Before a commit, run `sh scripts/check-privacy.sh`.
+Enable the [Git hooks](README.md#protect-commits-and-pushes) before you commit changes.
+Run `sh scripts/check-privacy.sh` and `bash scripts/check-secrets.sh staged` on the staged files.
+If a scan fails, correct the problem. Do not bypass the hooks.
 Check the staged changes for personal information.
 Do not publish private material.
 

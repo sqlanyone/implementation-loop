@@ -88,14 +88,23 @@ Remove private information before you post.
 Run `pnpm build` and `pnpm test` after setup.
 The tests use temporary files and a local server.
 
-To check your local Git identity and staged files before each commit, enable the hook.
+### Protect commits and pushes
+
+You only need these tools to contribute changes.
+Install [Gitleaks](https://github.com/gitleaks/gitleaks) 8.30.1 or later.
+Enable the hooks in each clone. Run the checks from the repository root.
 
 ```sh
 git config --local core.hooksPath scripts/hooks
+bash tests/hooks.sh
+bash scripts/check-secrets.sh history
 ```
 
-The hook requires a [GitHub noreply address](https://docs.github.com/en/account-and-profile/reference/email-addresses-reference).
-It checks for private folders, email addresses, and local paths. Inspect each change for other private information.
+Use your [GitHub noreply address](https://docs.github.com/en/account-and-profile/reference/email-addresses-reference) for commits.
+The privacy check looks for private folders, email addresses, and local paths.
+Gitleaks checks staged changes and commit messages. Before a push, it also checks the history of each outgoing branch.
+If the scan fails or finds a possible secret, Git stops the operation.
+Inspect each change yourself. A scan can miss private information.
 
 ## Acknowledgments
 

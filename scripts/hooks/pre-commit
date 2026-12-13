@@ -1,2 +1,4 @@
 #!/bin/sh
-exec sh scripts/check-privacy.sh
+set -eu
+sh scripts/check-privacy.sh
+exec bash scripts/check-secrets.sh staged

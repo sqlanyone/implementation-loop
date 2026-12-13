@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+while read -r local_ref tip remote_ref old_tip; do
+  # A deleted branch has no new commits.
+  case "$tip" in *[!0]*) ;; *) continue ;; esac
+  bash scripts/check-secrets.sh history "$tip" </dev/null
+done
