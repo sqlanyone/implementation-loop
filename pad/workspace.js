@@ -6,16 +6,32 @@ export async function api(path, data) {
     body: JSON.stringify(data),
   })
   const result = await response.json()
-  if (!response.ok) throw new Error(result.error || 'Request failed.')
+  if (!response.ok) {
+    const error = new Error(result.error || 'Request failed.')
+    error.current = result.current
+    throw error
+  }
   return result
 }
 
 const fileUrl = path => 'file?path=' + encodeURIComponent(path)
+const dirty = doc => doc.attempt !== undefined || doc.text !== doc.saved
+
+// The write can succeed even when the reply is lost. Keep the attempted text
+// until a read succeeds, including across a temporary connection failure.
+async function confirmSave(doc) {
+  const { text } = await api(fileUrl(doc.path))
+  const matches = text === doc.attempt
+  if (matches) doc.saved = text
+  delete doc.attempt
+  return matches
+}
 
 export function useWorkspace() {
   const [session, setSession] = useState(null)
   const [file, setFile] = useState(null)
   const [error, setError] = useState('')
+  const [pollError, setPollError] = useState('')
   const [result, setResult] = useState(null)
   const edits = useRef(0)
   const runs = useRef(0)
@@ -26,7 +42,7 @@ export function useWorkspace() {
 
   function display(doc) {
     openFile.current = doc
-    setFile({ ...doc })
+    setFile({ ...doc, dirty: dirty(doc) })
   }
 
   // Only one write can be in flight. Keep edits made during a write.
@@ -34,19 +50,27 @@ export function useWorkspace() {
     clearTimeout(timeout.current)
     if (pending.current) return pending.current
     const doc = openFile.current
-    if (!doc || doc.text === doc.saved) return
+    if (!doc || !dirty(doc)) return
     pending.current = (async () => {
       try {
+        if (doc.attempt !== undefined) await confirmSave(doc)
         while (doc.text !== doc.saved) {
-          const text = doc.text
-          await api(fileUrl(doc.path), { text, previous: doc.saved })
-          doc.saved = text
-          display(doc)
-          setError('')
+          doc.attempt = doc.text
+          try {
+            await api(fileUrl(doc.path), { text: doc.attempt, previous: doc.saved })
+            doc.saved = doc.attempt
+            delete doc.attempt
+          } catch (e) {
+            if (!await confirmSave(doc)) throw e
+          }
         }
+        display(doc)
+        setError('')
       } catch (e) {
-        setError(e.message + ' Copy your edits before you reload the page.')
-        throw e
+        display(doc)
+        const message = e.message + ' Copy your edits before you reload the page.'
+        setError(message)
+        throw new Error(message)
       } finally {
         pending.current = null
       }
@@ -86,10 +110,21 @@ export function useWorkspace() {
 
   async function execute() {
     await flush()
+    const doc = openFile.current
     const version = edits.current
-    const output = await api('run', {})
-    runs.current++
-    setResult({ ...output, version })
+    try {
+      const output = await api('run', { path: doc.path, previous: doc.saved })
+      runs.current++
+      setResult({ ...output, version })
+    } catch (e) {
+      if (typeof e.current === 'string') {
+        setResult(last => last && { ...last, stale: true })
+        if (doc === openFile.current && version === edits.current && !dirty(doc)) {
+          display({ path: doc.path, text: e.current, saved: e.current })
+        }
+      }
+      throw e
+    }
   }
 
   useEffect(() => {
@@ -108,22 +143,23 @@ export function useWorkspace() {
         }
         const doc = openFile.current
         if (!doc) await select(info.files.includes(info.entry) ? info.entry : info.files[0] || info.entry)
-        else if (!switching.current && doc.text === doc.saved && !pending.current) {
+        else if (!switching.current && !dirty(doc) && !pending.current) {
           const before = doc.saved
           const { text } = await api(fileUrl(doc.path))
-          if (doc === openFile.current && doc.text === before && doc.saved === before && text !== before) {
+          if (doc === openFile.current && !dirty(doc) && doc.saved === before && text !== before) {
             display({ path: doc.path, text, saved: text })
           }
         }
+        setPollError('')
       } catch (e) {
-        setError(e.message)
+        setPollError(e.message)
       } finally {
         refreshing = false
       }
     }
     function beforeClose(event) {
       const doc = openFile.current
-      if (pending.current || (doc && doc.text !== doc.saved)) {
+      if (pending.current || (doc && dirty(doc))) {
         event.preventDefault()
         event.returnValue = true
       }
@@ -137,5 +173,5 @@ export function useWorkspace() {
     }
   }, [])
   const stale = result && (result.stale || result.version !== edits.current)
-  return { session, file, error, select, edit, execute, result, stale }
+  return { session, file, error, pollError, select, edit, execute, result, stale }
 }

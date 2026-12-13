@@ -28,6 +28,8 @@ Use the chat for questions, hints, and feedback.
 
 To leave the editor with the keyboard, press Escape, then Tab.
 The pad keeps the last output when you edit a file. Run the code again to check your changes.
+If another editor changes the open file before you select **Run**, the pad checks the saved text.
+If the text is different, review the changes and select **Run** again.
 An exit code of zero means that the program finished without reporting an error. Check the test output for the results.
 
 The agent can also make an interactive HTML explanation. Ask it to show how a value changes, for example.
@@ -93,6 +95,11 @@ Remove private information before you post.
 
 Run `pnpm build` and `pnpm test` after setup.
 The tests use temporary files and a local server.
+
+For optional browser tests, use Google Chrome and Playwright.
+Run `node tests/browser.mjs`. If Playwright is in another folder, add the path to its `playwright/index.mjs` file after the command.
+The tests simulate a lost reply, a failed refresh, and a drawing that cannot load.
+The browser can report these errors during the tests.
 
 ### Protect commits and pushes
 

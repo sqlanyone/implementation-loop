@@ -223,7 +223,7 @@ function findUv() {
   return null;
 }
 
-function runFile(file, cwd, timeoutMs) {
+function runFile(file, cwd, timeoutMs, signal) {
   const python = extname(file) === '.py';
   const command = python ? findUv() : process.execPath;
   if (!command) {
@@ -265,13 +265,15 @@ function runFile(file, cwd, timeoutMs) {
     });
 
     const onClose = (code) => finish(code, false);
+    const onAbort = () => stop(false);
     function finish(code, timedOut) {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
       child.off('close', onClose);
       const output = Buffer.concat(chunks).toString('utf-8');
       done({ output: output + (truncated ? '\n[output truncated]\n' : ''), code, timedOut });
     }
-    const timer = setTimeout(() => {
+    function stop(timedOut) {
       if (child.pid) {
         try {
           if (processGroup) process.kill(-child.pid, 'SIGKILL');
@@ -282,8 +284,10 @@ function runFile(file, cwd, timeoutMs) {
       }
       child.stdout.destroy();
       child.stderr.destroy();
-      finish(null, true);
-    }, timeoutMs);
+      finish(null, timedOut);
+    }
+    const timer = setTimeout(() => stop(true), timeoutMs);
+    signal?.addEventListener('abort', onAbort, { once: true });
     child.once('close', onClose);
   });
 }
@@ -309,7 +313,7 @@ function serveAsset(root, parts, request, response) {
 }
 
 export function createPadServer({
-  projectRoot = projectDirectory, sessionName, entry, runTimeoutMs = 5000, log = console.error,
+  projectRoot = projectDirectory, sessionName, entry, runTimeoutMs = 5000, log = console.error, signal,
 }) {
   if (typeof sessionName !== 'string' || !sessionPattern.test(sessionName)) {
     throw new Error('Use a session name in YYYYMMDD-HHMMSS-slug format.');
@@ -384,16 +388,29 @@ export function createPadServer({
       }
 
       if (path === '/api/run' && request.method === 'POST') {
-        if (Object.keys(await jsonBody(request)).length) {
-          throw new RequestError(400, 'Send an empty JSON object to run the session entry.');
-        }
+        const body = await jsonBody(request);
+        if (signal?.aborted) throw new RequestError(503, 'The pad is closing.');
         if (running) throw new RequestError(409, 'A run is already in progress.');
+        // The editor may display a helper. Check it without changing the entry.
+        const keys = Object.keys(body);
+        if (keys.length) {
+          if (keys.length !== 2 || typeof body.previous !== 'string' || typeof body.path !== 'string') {
+            throw new RequestError(400, 'Send the open file path and its saved text.');
+          }
+          const current = readText(inspectPath(root, [...work, ...visibleParts(body.path)]));
+          if (current !== body.previous) {
+            sendJson(response, 409, {
+              error: 'The open file changed. Review the changes and run again.', current,
+            });
+            return;
+          }
+        }
         const file = inspectPath(root, [...work, ...entryParts]).path;
         const cwd = inspectPath(root, work, { directory: true }).path;
         const { revision } = workspaceSnapshot(root, work);
         running = true;
         try {
-          const result = await runFile(file, cwd, runTimeoutMs);
+          const result = await runFile(file, cwd, runTimeoutMs, signal);
           sendJson(response, 200, { ...result, revision });
         } finally {
           running = false;
@@ -420,7 +437,15 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   const [sessionName, entry, ...extra] = process.argv.slice(2);
   try {
     if (!sessionName || extra.length) throw new Error('Usage: node pad/server.mjs <session> [entry]');
-    const server = createPadServer({ sessionName, entry });
+    const shutdown = new AbortController();
+    const server = createPadServer({ sessionName, entry, signal: shutdown.signal });
+    function stop() {
+      shutdown.abort();
+      server.close();
+      server.closeAllConnections();
+    }
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
     server.listen(0, loopback, () => console.log(`http://${loopback}:${server.address().port}`));
   } catch (error) {
     console.error(error.message);

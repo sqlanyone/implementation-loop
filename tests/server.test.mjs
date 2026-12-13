@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, mkdir, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, mkdir, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { createPadServer } from '../pad/server.mjs';
 
 const sessionName = '20261213-121500-example';
@@ -279,6 +281,51 @@ test('run results refer to the workspace before execution, including other files
   await writeFile(join(work, 'input.json'), '[1]');
   assert.notEqual((await snapshot()).revision, run.revision);
 });
+
+test('rejects a stale open file before starting the fixed entry', async (t) => {
+  const { work, start } = await fixture(t);
+  const entry = 'import {writeFileSync} from "node:fs"; writeFileSync("ran", "yes")';
+  await writeFile(join(work, 'main.ts'), entry);
+  await writeFile(join(work, 'helper.ts'), 'throw new Error("wrong entry")');
+  const base = await start();
+  for (const path of ['main.ts', 'helper.ts']) {
+    const stale = await post(base, '/api/run', { path, previous: 'older text' });
+    assert.equal(stale.status, 409);
+    assert.equal((await stale.json()).current, await readFile(join(work, path), 'utf8'));
+    await assert.rejects(readFile(join(work, 'ran')), { code: 'ENOENT' });
+  }
+  const run = await post(base, '/api/run', { path: 'helper.ts', previous: 'throw new Error("wrong entry")' });
+  assert.equal((await run.json()).code, 0);
+  assert.equal(await readFile(join(work, 'ran'), 'utf8'), 'yes');
+});
+
+// Windows does not deliver POSIX signals to a process via child.kill().
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  test(`stopping the CLI with ${signal} stops the active exercise`, {
+    skip: process.platform === 'win32', timeout: 10000,
+  }, async (t) => {
+    const { root, work } = await fixture(t);
+    await mkdir(join(root, 'pad'));
+    await copyFile(new URL('../pad/server.mjs', import.meta.url), join(root, 'pad', 'server.mjs'));
+    await writeFile(join(work, 'main.ts'), [
+      'import { writeFileSync } from "node:fs"',
+      'writeFileSync("marker", "started")',
+      'setTimeout(() => writeFileSync("marker", "finished"), 800)',
+    ].join('\n'));
+    const pad = spawn(process.execPath, ['pad/server.mjs', sessionName], { cwd: root });
+    t.after(() => { if (pad.exitCode === null && !pad.signalCode) pad.kill('SIGKILL'); });
+    const [url] = await once(pad.stdout, 'data');
+    const request = post(url.toString().trim(), '/api/run', {}).catch(() => {});
+    const marker = () => readFile(join(work, 'marker'), 'utf8');
+    for (let i = 0; i < 100 && !await marker().catch(() => ''); i++) await delay(25);
+    assert.equal(await marker(), 'started');
+    const exit = once(pad, 'exit');
+    pad.kill(signal);
+    await Promise.all([exit, request]);
+    await delay(950);
+    assert.equal(await marker(), 'started');
+  });
+}
 
 test('serves a built SPA and its static assets', async (t) => {
   const { root, start } = await fixture(t);

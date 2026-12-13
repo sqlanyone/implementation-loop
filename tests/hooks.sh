@@ -14,6 +14,23 @@ git config core.hooksPath scripts/hooks
 git add scripts
 git commit -qm 'Add the hooks'
 
+# Construct synthetic paths so the test file itself passes the privacy check.
+for base in '/Users' '/home' 'C:\Users' 'D:\users'; do
+  case "$base" in
+    /*) separator='/' ;;
+    *) separator='\' ;;
+  esac
+  for account in Test 'Example Person'; do
+    printf '%s%s%s%strace.log\n' "$base" "$separator" "$account" "$separator" > sample
+    git add sample
+    if sh scripts/check-privacy.sh >"$dir/result" 2>&1; then
+      echo 'The privacy check accepted a home path.' >&2
+      exit 1
+    fi
+    grep -q 'email address or a local path' "$dir/result"
+  done
+done
+
 token="ghp_$(printf '%s' 'synthetic fixture' | git hash-object --stdin | cut -c1-36)"
 blocked() {
   if "$@" >"$dir/result" 2>&1; then

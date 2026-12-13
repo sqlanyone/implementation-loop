@@ -5,6 +5,23 @@ import { useWorkspace } from './workspace.js'
 import './style.css'
 
 const Drawing = lazy(() => import('./Drawing.jsx'))
+
+// A missing drawing bundle must never unmount the editor or its unsaved work.
+class DrawingBoundary extends React.Component {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children
+    return <div role="alert" className="warning">
+      Draw is unavailable. Select Code to continue. Save or copy your edits before you reload the page.
+    </div>
+  }
+}
+
 const icons = {
   Code: 'M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18',
   Draw: 'M4 15L17 2l5 5L9 20l-6 1zM14 5l5 5M4 15l5 5',
@@ -62,7 +79,7 @@ function Tree({ paths, current, select, base = '' }) {
 }
 
 function App() {
-  const { session, file, select, edit, execute, result, stale, error } = useWorkspace()
+  const { session, file, select, edit, execute, result, stale, error, pollError } = useWorkspace()
   const [tab, show] = useState('Code')
   const [draw, initDraw] = useState(false)
   const [files, toggle] = useState(() => window.innerWidth > 650)
@@ -113,6 +130,7 @@ function App() {
       </div>
     </header>
     {error && <div className="warning" role="alert">{error}</div>}
+    {pollError && <div className="warning" role="alert">Could not refresh the files. {pollError}</div>}
     <div className="panes" hidden={tab === 'Draw'}>
       <div className="workspace" hidden={!code}>
         {files && <aside>
@@ -130,7 +148,7 @@ function App() {
           <div className="bar">
             <button aria-label="Toggle files" title="Toggle files" aria-expanded={files} onClick={() => toggle(!files)}><Icon name="panel"/></button>
             <span className="path">{file?.path}</span>
-            {file && <small>{file.text === file.saved ? <><Icon name="done" size={14}/> Saved</> : 'Unsaved'}</small>}
+            {file && <small>{file.dirty ? 'Unsaved' : <><Icon name="done" size={14}/> Saved</>}</small>}
           </div>
           <div className="editor">{file && <Editor active={code} path={file.path} value={file.text} onChange={edit} onRun={run}/>}</div>
           <div className="bar output">
@@ -142,7 +160,7 @@ function App() {
               {summary}
             </span>
           </div>
-          {runError && !error && <div role="alert" className="warning">Could not run the program. {runError}</div>}
+          {runError && runError !== error && <div role="alert" className="warning">Could not run the program. {runError}</div>}
           {output && <pre tabIndex={0} aria-label="Program output">{running ? 'Running…' : result ? result.output || 'No output.' :
             <span>Choose Run or press {navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} + Enter in the editor.</span>}</pre>}
         </main>
@@ -161,7 +179,9 @@ function App() {
       </article>
     </div>
     {draw && <div className="drawing" hidden={tab !== 'Draw'}>
-      <Suspense fallback="Opening the drawing…"><Drawing active={tab === 'Draw'}/></Suspense>
+      <DrawingBoundary>
+        <Suspense fallback="Opening the drawing…"><Drawing active={tab === 'Draw'}/></Suspense>
+      </DrawingBoundary>
     </div>}
   </div>
 }
