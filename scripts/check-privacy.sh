@@ -18,7 +18,20 @@ if [ -n "$private" ]; then
 fi
 
 pattern='(/[U]sers/|/[h]ome/)[^/[:space:]]+/|[[:alnum:]_.%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}'
-if git grep --cached -IlE "$pattern" -- .; then
+# Accept only these complete upstream notices in the license file.
+# Keep the scan output private. It can contain personal information.
+matches=$(git grep --cached -IhE "$pattern" -- THIRD_PARTY_NOTICES.md || [ "$?" = 1 ])
+while IFS= read -r line; do
+  case "$line" in
+    ''|'Copyright (c) 2016 Wilson Page <wilsonpage'@'me.com>'|\
+    'Copyright (c) 2011 Juan Montoreano (juan'@'remolacha.biz), with Reserved Font Names "Lilita One"') ;;
+    *) echo 'Check the new address or path in THIRD_PARTY_NOTICES.md.' >&2; exit 1 ;;
+  esac
+done <<END
+$matches
+END
+
+if git grep --cached -IlE "$pattern" -- . ':!THIRD_PARTY_NOTICES.md'; then
   echo 'Check these files for an email address or a local path.' >&2
   exit 1
 else

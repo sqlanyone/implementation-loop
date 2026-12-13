@@ -42,3 +42,8 @@ For pad changes, check both languages in a browser.
 Before a commit, run `sh scripts/check-privacy.sh`.
 Check the staged changes for personal information.
 Do not publish private material.
+
+Give credit to projects that influence the design.
+Check the license before you add a dependency.
+Keep the original notices for code, documents, fonts, and other material that you reuse.
+Check the notices in the built pad when you change a dependency.

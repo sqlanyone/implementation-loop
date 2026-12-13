@@ -96,3 +96,17 @@ git config --local core.hooksPath scripts/hooks
 
 The hook requires a [GitHub noreply address](https://docs.github.com/en/account-and-profile/reference/email-addresses-reference).
 It checks for private folders, email addresses, and local paths. Inspect each change for other private information.
+
+## Acknowledgments
+
+- [Agent Loop 101](https://github.com/sqlanyone/agent-loop-101) inspired the use of local files to continue practice across sessions.
+- [Jane Street’s Socratic Tutor](https://github.com/janestreet/agent_skills/tree/master/socratic-tutor) influenced the coaching approach through Agent Loop 101.
+- [Thariq Shihipar’s HTML Effectiveness](https://github.com/ThariqS/html-effectiveness) inspired the interactive HTML explanations.
+- [CodeMirror](https://codemirror.net/) provides the editor. [Lezer](https://lezer.codemirror.net/) supports syntax highlighting.
+- [Excalidraw](https://github.com/excalidraw/excalidraw) provides the drawing area.
+- [React](https://react.dev/) provides the user interface components. [Vite](https://vite.dev/) builds the pad.
+
+## License
+
+Implementation Loop uses the [MIT license](LICENSE).
+Other software and fonts keep their own licenses. See [Third-party notices](THIRD_PARTY_NOTICES.md).
